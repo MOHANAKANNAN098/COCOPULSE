@@ -3,6 +3,8 @@ import { Eye, EyeOff, ArrowRight, KeyRound, CheckCircle2, AlertCircle } from 'lu
 import { apiRequest, setMemoryToken } from '../lib/api.ts';
 import type { User } from '../types/index.ts';
 import { CocoCountLogo } from './Logo.tsx';
+import { CocoPulse3DStage } from './CocoPulse3DStage.tsx';
+import { WorkspaceBackdrop } from './WorkspaceBackdrop.tsx';
 
 interface AuthViewProps {
   onAuthenticated: (user: User) => void;
@@ -118,37 +120,51 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
   };
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-12 bg-[#F6F8F7] dark:bg-[#0B1410]">
-      {/* Editorial Plantation Showcase Panel */}
-      <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-10 xl:p-14 overflow-hidden bg-[#143D2B]">
+    <div className="relative min-h-screen grid lg:grid-cols-12 overflow-x-hidden">
+      <WorkspaceBackdrop />
+
+      {/* Cinematic 3D Botanical Showcase Panel */}
+      <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-10 xl:p-14 overflow-hidden bg-[#061810]">
         {!imgFailed && (
           <img
             src={HERO_GROVE_IMAGE}
             alt="Sunlit South Indian coconut plantation with harvested coconuts in woven baskets"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover"
+            className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-luminosity"
           />
         )}
         <div
-          className="absolute inset-0 bg-gradient-to-t from-[#0B261B]/95 via-[#0F2F21]/60 to-[#0B261B]/45"
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 65% 34%, rgba(132, 204, 22, 0.24) 0%, rgba(20, 61, 43, 0.55) 42%, rgba(6, 22, 15, 0.96) 85%)',
+          }}
           aria-hidden="true"
         />
 
-        <div className="relative z-10">
+        <div className="relative z-10 flex items-center justify-between">
           <CocoCountLogo inverted />
+          <span className="text-xs font-medium text-[#A9CBB8]">
+            Drag 3D model to inspect
+          </span>
         </div>
 
-        <div className="relative z-10 max-w-xl space-y-6">
+        {/* Live Interactive 3D Coconut & AI Vision Stage */}
+        <div className="relative z-10 flex-1 min-h-[280px] max-h-[380px] my-2">
+          <CocoPulse3DStage variant="auth" className="w-full h-full" />
+        </div>
+
+        <div className="relative z-10 max-w-xl space-y-5">
           <p className="text-sm font-medium text-[#BEF264] tracking-wide">
             Smart Counting · Transparent Harvesting
           </p>
-          <h1 className="font-display text-4xl xl:text-5xl font-bold text-white leading-[1.12] [text-wrap:balance]">
+          <h1 className="font-display text-3xl xl:text-5xl font-extrabold text-white leading-[1.12] [text-wrap:balance]">
             Accurate coconut counts and farmer-wise harvest ledgers in every grove.
           </h1>
-          <p className="text-base text-[#DCE9E1] leading-relaxed">
+          <p className="text-sm xl:text-base text-[#DCE9E1] leading-relaxed">
             Built for coconut brokers, mandi operators, and plantation managers across India.
-            Eliminate manual tally disputes with AI vision verification, instant INR payment
+            Eliminate manual tally disputes with interactive vision verification, instant INR payment
             calculation, and printable digital harvest receipts.
           </p>
 
@@ -174,23 +190,23 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
           </div>
         </div>
 
-        <div className="relative z-10 text-xs text-[#B9D0C3]">
+        <div className="relative z-10 pt-6 text-xs text-[#9BBAA9]">
           COCOPULSE Agricultural Management Platform · Broker Account Portal
         </div>
       </div>
 
-      {/* Form Column */}
-      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-center px-6 py-10 sm:px-12 lg:px-14 bg-white dark:bg-[#0F1B15]">
-        <div className="w-full max-w-md mx-auto">
-          <div className="lg:hidden mb-8">
+      {/* Elevated Auth Form Column */}
+      <div className="relative z-10 lg:col-span-6 xl:col-span-5 flex flex-col justify-center px-5 py-10 sm:px-10 lg:px-12">
+        <div className="w-full max-w-md mx-auto rounded-3xl bg-white/95 dark:bg-[#0E1C15]/95 border border-[#D4E3DA] dark:border-[#1F382C] p-6 sm:p-8 shadow-[0_24px_56px_-22px_rgba(11,38,27,0.28)] dark:shadow-[0_24px_56px_-18px_rgba(0,0,0,0.75)]">
+          <div className="lg:hidden mb-6">
             <CocoCountLogo />
             <p className="text-sm text-[#5C7065] dark:text-[#9CB3A6] mt-1.5">
               Smart Counting. Transparent Harvesting.
             </p>
           </div>
 
-          <div className="mb-7">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0F1F17] dark:text-[#ECF2EE] tracking-tight">
+          <div className="mb-6">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F1F17] dark:text-[#ECF2EE] tracking-tight">
               {mode === 'login' && 'Sign in to your broker account'}
               {mode === 'register' && 'Create your broker account'}
               {mode === 'forgot' && 'Reset account password'}
@@ -207,14 +223,14 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
 
           {/* Mode Tabs */}
           {mode !== 'forgot' && (
-            <div className="grid grid-cols-2 gap-1 p-1 mb-6 rounded-xl bg-[#EEF3F0] dark:bg-[#172820]">
+            <div className="grid grid-cols-2 gap-1 p-1 mb-6 rounded-xl bg-[#EAF2EC] dark:bg-[#172820]">
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className={`py-2.5 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                className={`py-2.5 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                   mode === 'login'
-                    ? 'bg-white dark:bg-[#1E352A] text-[#143D2B] dark:text-white shadow-xs'
-                    : 'text-[#5C7065] dark:text-[#9CB3A6] hover:text-[#0F1F17]'
+                    ? 'bg-[#143D2B] dark:bg-[#84CC16] text-white dark:text-[#071A12] shadow-xs'
+                    : 'text-[#52695D] dark:text-[#9CB3A6] hover:text-[#0F1F17] dark:hover:text-white'
                 }`}
               >
                 Sign In
@@ -222,10 +238,10 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               <button
                 type="button"
                 onClick={() => switchMode('register')}
-                className={`py-2.5 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                className={`py-2.5 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                   mode === 'register'
-                    ? 'bg-white dark:bg-[#1E352A] text-[#143D2B] dark:text-white shadow-xs'
-                    : 'text-[#5C7065] dark:text-[#9CB3A6] hover:text-[#0F1F17]'
+                    ? 'bg-[#143D2B] dark:bg-[#84CC16] text-white dark:text-[#071A12] shadow-xs'
+                    : 'text-[#52695D] dark:text-[#9CB3A6] hover:text-[#0F1F17] dark:hover:text-white'
                 }`}
               >
                 Register Broker
@@ -324,7 +340,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                     <button
                       type="button"
                       onClick={() => switchMode('forgot')}
-                      className="text-xs font-medium text-[#2E7D32] dark:text-[#84CC16] hover:underline"
+                      className="text-xs font-medium text-[#2E7D32] dark:text-[#84CC16] hover:underline cursor-pointer"
                     >
                       Forgot password?
                     </button>
@@ -344,7 +360,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5C7065] hover:text-[#0F1F17] dark:hover:text-white p-1"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5C7065] hover:text-[#0F1F17] dark:hover:text-white p-1 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -418,24 +434,24 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-12 mt-2 inline-flex items-center justify-center gap-2 px-5 rounded-xl bg-[#143D2B] hover:bg-[#1B4D3E] disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap"
+              className="coco-btn-emerald w-full h-12 mt-2 inline-flex items-center justify-center gap-2 px-5 rounded-xl disabled:opacity-60 text-white font-semibold text-sm cursor-pointer whitespace-nowrap"
             >
               {loading ? (
                 'Please wait...'
               ) : mode === 'login' ? (
                 <>
                   Sign In to COCOPULSE
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 text-[#BEF264]" />
                 </>
               ) : mode === 'register' ? (
                 <>
                   Create Broker Account
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 text-[#BEF264]" />
                 </>
               ) : resetStage === 'request' ? (
                 <>
                   Generate Recovery Code
-                  <KeyRound className="w-4 h-4" />
+                  <KeyRound className="w-4 h-4 text-[#BEF264]" />
                 </>
               ) : (
                 'Confirm New Password'
@@ -447,7 +463,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className="mt-5 w-full text-center text-sm font-medium text-[#2E7D32] dark:text-[#84CC16] hover:underline"
+              className="mt-5 w-full text-center text-sm font-medium text-[#2E7D32] dark:text-[#84CC16] hover:underline cursor-pointer"
             >
               Back to Sign In
             </button>

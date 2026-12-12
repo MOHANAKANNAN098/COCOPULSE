@@ -16,6 +16,7 @@ import {
 import { t } from '../lib/i18n.ts';
 import type { NavPage, User } from '../types/index.ts';
 import { CocoCountLogo } from './Logo.tsx';
+import { WorkspaceBackdrop } from './WorkspaceBackdrop.tsx';
 
 interface SidebarLayoutProps {
   user: User;
@@ -24,6 +25,13 @@ interface SidebarLayoutProps {
   onLogout: () => void;
   hasActiveSession?: boolean;
   children: ReactNode;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'CP';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export function SidebarLayout({
@@ -55,22 +63,39 @@ export function SidebarLayout({
   };
 
   const mobileBottomItems = navItems.slice(0, 5);
+  const initials = getInitials(user.name);
 
   return (
-    <div className="min-h-screen flex bg-[#F6F8F7] dark:bg-[#0B1410] text-[#0F1F17] dark:text-[#ECF2EE]">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white dark:bg-[#101C16] border-r border-[#E2EAE5] dark:border-[#1E3328] no-print z-30">
-        <div className="h-16 px-6 flex items-center border-b border-[#E2EAE5] dark:border-[#1E3328]">
+    <div className="coco-workspace relative min-h-screen flex text-[#0F1F17] dark:text-[#ECF2EE]">
+      {/* Rich Layered Botanical & Topographic Workspace Backdrop */}
+      <WorkspaceBackdrop />
+
+      {/* Desktop Executive Deep-Canopy Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-gradient-to-b from-[#071A12] via-[#0C291C] to-[#06150E] text-white border-r border-[#1E4735]/70 shadow-[6px_0_28px_-10px_rgba(4,16,11,0.45)] no-print z-30">
+        {/* Subtle Ambient Top Canopy Sheen */}
+        <div
+          className="pointer-events-none absolute top-0 inset-x-0 h-44 opacity-60"
+          style={{
+            background:
+              'radial-gradient(ellipse at 30% 0%, rgba(132, 204, 22, 0.18) 0%, rgba(46, 125, 50, 0.05) 55%, transparent 80%)',
+          }}
+          aria-hidden="true"
+        />
+
+        <div className="relative h-16 px-6 flex items-center border-b border-white/10">
           <button
             type="button"
             onClick={() => handleNavClick('dashboard')}
             className="focus:outline-none cursor-pointer"
           >
-            <CocoCountLogo />
+            <CocoCountLogo inverted />
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto" aria-label="Primary Navigation">
+        <nav
+          className="relative flex-1 px-3 py-5 space-y-1.5 overflow-y-auto"
+          aria-label="Primary Navigation"
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentPage === item.id;
@@ -79,18 +104,18 @@ export function SidebarLayout({
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 cursor-pointer whitespace-nowrap ${
                   isActive
-                    ? 'bg-[#143D2B] text-white'
-                    : 'text-[#44594E] dark:text-[#A9BEB2] hover:bg-[#EEF4F0] dark:hover:bg-[#172820] hover:text-[#143D2B] dark:hover:text-white'
+                    ? 'bg-gradient-to-r from-[#84CC16] to-[#65A30D] text-[#071A12] font-bold shadow-[0_8px_20px_-8px_rgba(132,204,22,0.55)]'
+                    : 'text-[#B2CCBE] font-medium hover:bg-white/[0.07] hover:text-white'
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
+                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#071A12]' : 'text-[#84CC16]'}`} />
                 <span className="truncate">{item.label}</span>
                 {item.id === 'counter' && hasActiveSession && (
                   <span
                     className={`ml-auto text-[11px] font-mono font-semibold ${
-                      isActive ? 'text-[#BEF264]' : 'text-[#2E7D32] dark:text-[#84CC16]'
+                      isActive ? 'text-[#071A12]' : 'text-[#BEF264]'
                     }`}
                   >
                     Active
@@ -101,15 +126,20 @@ export function SidebarLayout({
           })}
         </nav>
 
-        <div className="p-4 border-t border-[#E2EAE5] dark:border-[#1E3328] space-y-3">
-          <div className="px-2">
-            <p className="text-sm font-semibold text-[#0F1F17] dark:text-white truncate">{user.name}</p>
-            <p className="text-xs text-[#5C7065] dark:text-[#90A89B] truncate">{user.business_name}</p>
+        <div className="relative p-4 border-t border-white/10 space-y-3 bg-[#05130D]/60">
+          <div className="flex items-center gap-3 px-2 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.07]">
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#2E7D32] to-[#143D2B] border border-[#84CC16]/35 flex items-center justify-center font-display text-xs font-bold text-[#BEF264] shrink-0">
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-white truncate">{user.name}</p>
+              <p className="text-xs text-[#91B2A0] truncate">{user.business_name}</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onLogout}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-[#5C7065] dark:text-[#9CB3A6] hover:bg-[#F3F6F4] dark:hover:bg-[#192B22] hover:text-red-700 dark:hover:text-red-400 transition-colors cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-[#A7C4B5] hover:bg-red-500/15 hover:text-red-300 transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4 shrink-0" />
             <span>{t(user.language, 'logout')}</span>
@@ -121,23 +151,23 @@ export function SidebarLayout({
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden no-print">
           <div
-            className="fixed inset-0 bg-black/45"
+            className="fixed inset-0 bg-black/55"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="fixed inset-y-0 left-0 w-72 max-w-[82vw] bg-white dark:bg-[#101C16] flex flex-col shadow-2xl">
-            <div className="h-14 px-5 flex items-center justify-between border-b border-[#E2EAE5] dark:border-[#1E3328]">
-              <CocoCountLogo />
+          <aside className="fixed inset-y-0 left-0 w-72 max-w-[82vw] bg-gradient-to-b from-[#071A12] via-[#0C291C] to-[#06150E] text-white flex flex-col shadow-2xl border-r border-white/10">
+            <div className="h-14 px-5 flex items-center justify-between border-b border-white/10">
+              <CocoCountLogo inverted />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close navigation menu"
-                className="p-2 text-[#5C7065] hover:text-[#0F1F17] dark:hover:text-white"
+                className="p-2 text-[#A7C4B5] hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+            <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = currentPage === item.id;
@@ -146,25 +176,25 @@ export function SidebarLayout({
                     key={item.id}
                     type="button"
                     onClick={() => handleNavClick(item.id)}
-                    className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
+                    className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm transition-colors whitespace-nowrap ${
                       isActive
-                        ? 'bg-[#143D2B] text-white'
-                        : 'text-[#44594E] dark:text-[#A9BEB2] hover:bg-[#EEF4F0] dark:hover:bg-[#172820]'
+                        ? 'bg-gradient-to-r from-[#84CC16] to-[#65A30D] text-[#071A12] font-bold'
+                        : 'text-[#B2CCBE] font-medium hover:bg-white/[0.07]'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#071A12]' : 'text-[#84CC16]'}`} />
                     <span>{item.label}</span>
                   </button>
                 );
               })}
             </nav>
-            <div className="p-4 border-t border-[#E2EAE5] dark:border-[#1E3328]">
-              <p className="text-sm font-semibold truncate">{user.name}</p>
-              <p className="text-xs text-[#5C7065] dark:text-[#90A89B] truncate mb-3">{user.email}</p>
+            <div className="p-4 border-t border-white/10 bg-[#05130D]/60">
+              <p className="text-sm font-semibold truncate text-white">{user.name}</p>
+              <p className="text-xs text-[#91B2A0] truncate mb-3">{user.email}</p>
               <button
                 type="button"
                 onClick={onLogout}
-                className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
+                className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-red-300 hover:bg-red-500/15"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{t(user.language, 'logout')}</span>
@@ -175,9 +205,9 @@ export function SidebarLayout({
       )}
 
       {/* Main Content Shell */}
-      <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
-        {/* Top Bar (Clean Single-Row Contract) */}
-        <header className="sticky top-0 z-20 h-14 lg:h-16 px-4 lg:px-8 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#101C16]/95 backdrop-blur border-b border-[#E2EAE5] dark:border-[#1E3328] no-print">
+      <div className="relative z-10 flex-1 flex flex-col lg:pl-64 min-w-0">
+        {/* Clean Executive Top Bar */}
+        <header className="sticky top-0 z-20 h-14 lg:h-16 px-4 lg:px-8 flex items-center justify-between gap-4 bg-white/95 dark:bg-[#0B1912]/95 border-b border-[#D5E3DA] dark:border-[#1D3529] shadow-[0_4px_18px_-12px_rgba(11,38,27,0.18)] no-print">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -188,7 +218,7 @@ export function SidebarLayout({
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="hidden sm:inline text-[#6A7F73] dark:text-[#86A092] whitespace-nowrap">
+              <span className="hidden sm:inline text-[#5C7065] dark:text-[#86A092] whitespace-nowrap font-medium">
                 {user.business_name}
               </span>
               <span className="hidden sm:inline text-[#B9C9BF] dark:text-[#334D3F]">/</span>
@@ -202,9 +232,9 @@ export function SidebarLayout({
             <button
               type="button"
               onClick={() => onNavigate('counter')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#143D2B] hover:bg-[#1B4D3E] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="coco-btn-emerald inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Plus className="w-4 h-4 shrink-0" />
+              <Plus className="w-4 h-4 shrink-0 text-[#BEF264]" />
               <span>{hasActiveSession ? 'Resume Harvest' : t(user.language, 'startCounting')}</span>
             </button>
           </div>
@@ -218,7 +248,7 @@ export function SidebarLayout({
         {/* Compact Mobile Bottom Navigation Bar */}
         <nav
           aria-label="Mobile Quick Navigation"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-white dark:bg-[#101C16] border-t border-[#E2EAE5] dark:border-[#1E3328] grid grid-cols-5 no-print"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-[#081C13] border-t border-[#1E4735] grid grid-cols-5 no-print"
         >
           {mobileBottomItems.map((item) => {
             const Icon = item.icon;
@@ -229,9 +259,7 @@ export function SidebarLayout({
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-                  isActive
-                    ? 'text-[#143D2B] dark:text-[#84CC16]'
-                    : 'text-[#6A7F73] dark:text-[#8CA396]'
+                  isActive ? 'text-[#BEF264]' : 'text-[#8FAEA0]'
                 }`}
               >
                 <Icon className="w-4 h-4" />

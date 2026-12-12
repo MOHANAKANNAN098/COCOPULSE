@@ -181,10 +181,53 @@ export function SettingsView({ user, onUserUpdated, onToast }: SettingsViewProps
 
   const apiOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://your-cocopulse-url';
 
+  const initials = (user.name || 'CP')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('');
+
   return (
     <div className="max-w-4xl space-y-6">
+      {/* Executive Broker Workspace Banner */}
+      <section className="relative rounded-3xl coco-hero-stage text-white p-6 sm:p-7 border border-[#24533C] overflow-hidden">
+        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#2E7D32] to-[#143D2B] border border-[#BEF264]/40 flex items-center justify-center font-display text-lg font-extrabold text-[#BEF264] shadow-lg shrink-0">
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-[#BEF264]">
+                Broker Workspace · {user.language === 'ta' ? 'தமிழ்' : 'English'}
+              </div>
+              <h2 className="font-display text-xl sm:text-2xl font-extrabold text-white truncate">
+                {user.name}
+              </h2>
+              <p className="text-xs sm:text-sm text-[#CBE2D5] truncate">
+                {user.business_name} · {user.email}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-white/10 shrink-0">
+            <div>
+              <div className="text-[11px] text-[#9DC1AD]">Default Rate</div>
+              <div className="font-mono text-lg font-bold tabular-nums text-[#BEF264]">
+                ₹{user.default_rate}
+              </div>
+            </div>
+            <div className="h-8 w-px bg-white/15" aria-hidden="true" />
+            <div>
+              <div className="text-[11px] text-[#9DC1AD]">Appearance</div>
+              <div className="text-sm font-semibold capitalize text-white">{user.theme} Mode</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Section Tabs */}
-      <div className="inline-flex p-1 rounded-xl bg-[#EEF3F0] dark:bg-[#172820]">
+      <div className="inline-flex flex-wrap p-1 rounded-xl bg-white/90 dark:bg-[#13221B] border border-[#D4E3DA] dark:border-[#243B30] shadow-xs">
         {(
           [
             { id: 'general', label: 'Broker Profile & Preferences' },
@@ -198,8 +241,8 @@ export function SettingsView({ user, onUserUpdated, onToast }: SettingsViewProps
             onClick={() => setActiveTab(tab.id)}
             className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === tab.id
-                ? 'bg-white dark:bg-[#20382D] text-[#143D2B] dark:text-white shadow-xs'
-                : 'text-[#5C7065] dark:text-[#9CB3A6]'
+                ? 'bg-[#143D2B] dark:bg-[#84CC16] text-white dark:text-[#071A12] shadow-xs'
+                : 'text-[#52695D] dark:text-[#9CB3A6] hover:text-[#0F1F17] dark:hover:text-white'
             }`}
           >
             {tab.label}
@@ -211,7 +254,7 @@ export function SettingsView({ user, onUserUpdated, onToast }: SettingsViewProps
       {activeTab === 'general' && (
         <form
           onSubmit={handleSaveProfile}
-          className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#101C16] border border-[#E2EAE5] dark:border-[#1E3328] space-y-6"
+          className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#101C16] border border-[#DDE8E1] dark:border-[#1E3328] space-y-6"
         >
           <div>
             <h2 className="font-display text-lg font-bold">Broker Profile &amp; Workspace Preferences</h2>
@@ -318,7 +361,7 @@ export function SettingsView({ user, onUserUpdated, onToast }: SettingsViewProps
             <button
               type="submit"
               disabled={savingProfile}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#143D2B] hover:bg-[#1B4D3E] text-white text-sm font-semibold cursor-pointer"
+              className="coco-btn-emerald inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-semibold cursor-pointer"
             >
               <Save className="w-4 h-4 text-[#BEF264]" />
               {savingProfile ? 'Saving...' : 'Save Preferences'}

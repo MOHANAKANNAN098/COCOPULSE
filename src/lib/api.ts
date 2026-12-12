@@ -1,7 +1,7 @@
-let memoryToken: string | null = null;
+import { handleLocalApi } from './localBackend.ts';
 
-export function setMemoryToken(token: string | null): void {
-  memoryToken = token;
+export function setMemoryToken(_token: string | null): void {
+  // Frontend-only mode persists broker session in localStorage via localBackend.
 }
 
 export class ApiError extends Error {
@@ -16,40 +16,16 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const headers = new Headers(options.headers);
-  headers.set('X-Requested-With', 'XMLHttpRequest');
-
-  if (memoryToken && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${memoryToken}`);
+  try {
+    const result = await handleLocalApi(url, options);
+    return result as T;
+  } catch (err) {
+    const status =
+      typeof (err as { status?: unknown })?.status === 'number'
+        ? (err as { status: number }).status
+        : 500;
+    const message =
+      err instanceof Error && err.message ? err.message : 'Request failed. Please try again.';
+    throw new ApiError(message, status);
   }
-
-  if (typeof options.body === 'string' && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  const response = await fetch(url, {
-    ...options,
-    headers,
-    credentials: 'include',
-  });
-
-  const text = await response.text();
-  let json: Record<string, unknown> = {};
-  if (text) {
-    try {
-      json = JSON.parse(text) as Record<string, unknown>;
-    } catch {
-      json = { error: text };
-    }
-  }
-
-  if (!response.ok) {
-    const errMsg =
-      typeof json.error === 'string' && json.error
-        ? json.error
-        : `Request failed with status ${response.status}`;
-    throw new ApiError(errMsg, response.status, json);
-  }
-
-  return json as T;
 }

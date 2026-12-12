@@ -147,10 +147,14 @@ export function SettingsView({ user, onUserUpdated, onToast }: SettingsViewProps
     setSimulatingEvent(true);
     try {
       const eventId = `evt_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-      const response = await fetch('/api/iot/count-event', {
+      const json = await apiRequest<{
+        ok?: boolean;
+        duplicate?: boolean;
+        appliedToSessionId?: number | null;
+        updatedCount?: number | null;
+      }>('/api/iot/count-event', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           'X-Device-API-Key': generatedKey,
         },
         body: JSON.stringify({
@@ -161,15 +165,6 @@ export function SettingsView({ user, onUserUpdated, onToast }: SettingsViewProps
           device_status: 'online',
         }),
       });
-      const json = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        appliedToSessionId?: number | null;
-        updatedCount?: number | null;
-      };
-      if (!response.ok) {
-        throw new Error(json.error || 'Hardware webhook test failed.');
-      }
       onToast(
         'success',
         json.appliedToSessionId

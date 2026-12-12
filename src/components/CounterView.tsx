@@ -786,8 +786,8 @@ export function CounterView({
 
             <div className="text-xs text-[#5C7065] dark:text-[#8FA89A]">
               {capabilities.geminiConfigured
-                ? 'Gemini Vision Server Active'
-                : 'Vision API requires GEMINI_API_KEY in Secrets'}
+                ? 'On-Device Browser Vision Ready'
+                : 'On-Device Browser Vision Ready'}
             </div>
           </div>
 
@@ -824,7 +824,7 @@ export function CounterView({
 
               {previewUrl && !analysisResult && !analyzing && (
                 <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F6F8F7] dark:bg-[#15241D]">
-                  <span className="text-xs font-medium">Photo ready for Gemini Vision coconut detection.</span>
+                  <span className="text-xs font-medium">Photo ready for AI vision coconut detection.</span>
                   <button
                     type="button"
                     onClick={() => void runAiImageAnalysis(previewUrl, previewMime, 'gemini_vision')}
@@ -1026,7 +1026,7 @@ export function CounterView({
             <div className="p-10 rounded-xl bg-[#F6F8F7] dark:bg-[#15241D] flex flex-col items-center justify-center gap-3 text-center">
               <Loader2 className="w-7 h-7 text-[#2E7D32] dark:text-[#84CC16] animate-spin" />
               <div>
-                <p className="text-sm font-semibold">Analyzing coconut photograph with Gemini Vision...</p>
+                <p className="text-sm font-semibold">Analyzing coconut photograph with Browser Vision...</p>
                 <p className="text-xs text-[#5C7065] dark:text-[#8FA89A] mt-0.5">
                   Detecting individual coconuts and computing bounding box coordinates
                 </p>

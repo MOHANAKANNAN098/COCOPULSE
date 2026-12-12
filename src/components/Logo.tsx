@@ -38,7 +38,7 @@ export function CocoCountLogo({ compact = false, inverted = false }: LogoProps) 
             inverted ? 'text-white' : 'text-[#143D2B] dark:text-[#ECF2EE]'
           }`}
         >
-          COCO<span className="text-[#2E7D32] dark:text-[#84CC16]">COUNT</span>
+          COCO<span className="text-[#2E7D32] dark:text-[#84CC16]">PULSE</span>
         </span>
       )}
     </div>

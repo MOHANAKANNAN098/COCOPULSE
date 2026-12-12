@@ -1763,11 +1763,11 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`COCOCOUNT server listening on http://0.0.0.0:${PORT}`);
+    console.log(`COCOPULSE server listening on http://0.0.0.0:${PORT}`);
   });
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start COCOCOUNT server:', err);
+  console.error('Failed to start COCOPULSE server:', err);
   process.exit(1);
 });

@@ -99,7 +99,7 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F6F8F7] dark:bg-[#0B1410]">
         <div className="text-sm font-medium text-[#5C7065] dark:text-[#8FA89A]">
-          Loading COCOCOUNT workspace...
+          Loading COCOPULSE workspace...
         </div>
       </div>
     );

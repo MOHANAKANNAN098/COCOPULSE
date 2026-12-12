@@ -111,7 +111,7 @@ export function SettingsView({ user, onUserUpdated, onToast }: SettingsViewProps
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `COCOCOUNT_Backup_${getTodayInputDate()}.json`;
+      a.download = `COCOPULSE_Backup_${getTodayInputDate()}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -184,7 +184,7 @@ export function SettingsView({ user, onUserUpdated, onToast }: SettingsViewProps
     }
   };
 
-  const apiOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://your-cococount-url';
+  const apiOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://your-cocopulse-url';
 
   return (
     <div className="max-w-4xl space-y-6">

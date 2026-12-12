@@ -22,7 +22,7 @@ export function ReceiptModal({ session, broker, onClose, onToast }: ReceiptModal
 
   const handleShare = async () => {
     const summaryText = [
-      `COCOCOUNT — DIGITAL HARVEST RECEIPT`,
+      `COCOPULSE — DIGITAL HARVEST RECEIPT`,
       `Receipt: ${session.receipt_number || 'Pending'}`,
       `Session: ${session.session_code}`,
       `Farmer: ${session.farmer_name} (${session.farmer_code})`,
@@ -104,7 +104,7 @@ export function ReceiptModal({ session, broker, onClose, onToast }: ReceiptModal
             <div>
               <CocoCountLogo />
               <p className="text-xs text-[#5C7065] mt-1.5">
-                {broker?.business_name || 'COCOCOUNT Trading Co.'}
+                {broker?.business_name || 'COCOPULSE Trading Co.'}
                 {broker?.mobile ? ` · ${broker.mobile}` : ''}
               </p>
             </div>
@@ -210,7 +210,7 @@ export function ReceiptModal({ session, broker, onClose, onToast }: ReceiptModal
           </div>
 
           <div className="pt-4 border-t border-[#E2EAE5] text-[11px] text-[#6A7F73] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span>COCOCOUNT · Smart Counting. Transparent Harvesting.</span>
+            <span>COCOPULSE · Smart Counting. Transparent Harvesting.</span>
             <span>Rate locked at harvest date · Digitally verified ledger</span>
           </div>
         </div>

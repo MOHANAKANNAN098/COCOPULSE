@@ -906,7 +906,7 @@ export function CounterView({
                   <p className="text-[#44594E] dark:text-[#B5C9BE] leading-relaxed">
                     A raw browser webcam stream cannot reliably track fast-falling coconuts across frames
                     without a dedicated edge detector + multi-object tracker (YOLOv8/v11 + ByteTrack/DeepSORT
-                    line-crossing ID tracker). COCOCOUNT never fakes live detections. To enable continuous
+                    line-crossing ID tracker). COCOPULSE never fakes live detections. To enable continuous
                     real-time tracking, deploy your trained coconut YOLO model and set{' '}
                     <code className="font-mono">YOLO_INFERENCE_ENDPOINT</code> or connect a Raspberry Pi
                     Smart Basket via the <code className="font-mono">/api/iot/count-event</code> API in Settings.

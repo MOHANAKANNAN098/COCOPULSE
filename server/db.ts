@@ -19,7 +19,7 @@ db.exec(`
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    business_name TEXT NOT NULL DEFAULT 'COCOCOUNT Trading Co.',
+    business_name TEXT NOT NULL DEFAULT 'COCOPULSE Trading Co.',
     mobile TEXT NOT NULL DEFAULT '',
     currency TEXT NOT NULL DEFAULT 'INR',
     default_rate REAL NOT NULL DEFAULT 15,

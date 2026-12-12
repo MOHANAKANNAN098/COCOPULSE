@@ -1,4 +1,4 @@
--- COCOCOUNT PostgreSQL / Supabase Production Schema with Row Level Security (RLS)
+-- COCOPULSE PostgreSQL / Supabase Production Schema with Row Level Security (RLS)
 -- Tables: users, farmers, harvesting_sessions, payments, count_logs, device_events
 
 create extension if not exists "pgcrypto";
@@ -8,7 +8,7 @@ create table if not exists public.users (
   id uuid primary key references auth.users(id) on delete cascade,
   name text not null,
   email text not null unique,
-  business_name text default 'COCOCOUNT Trading Co.',
+  business_name text default 'COCOPULSE Trading Co.',
   mobile text default '',
   currency text not null default 'INR',
   default_rate numeric(10, 2) not null default 15.00 check (default_rate > 0),

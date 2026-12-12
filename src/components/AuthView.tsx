@@ -175,7 +175,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         </div>
 
         <div className="relative z-10 text-xs text-[#B9D0C3]">
-          COCOCOUNT Agricultural Management Platform · Broker Account Portal
+          COCOPULSE Agricultural Management Platform · Broker Account Portal
         </div>
       </div>
 
@@ -309,7 +309,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="broker@cococount.in"
+                placeholder="broker@cocopulse.in"
                 className="w-full h-11 px-3.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#13221B] text-[#0F1F17] dark:text-white placeholder:text-[#8DA196] focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
               />
             </div>
@@ -424,7 +424,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                 'Please wait...'
               ) : mode === 'login' ? (
                 <>
-                  Sign In to COCOCOUNT
+                  Sign In to COCOPULSE
                   <ArrowRight className="w-4 h-4" />
                 </>
               ) : mode === 'register' ? (

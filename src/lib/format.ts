@@ -52,13 +52,13 @@ export function downloadReceiptPDF(session: HarvestingSession, broker: User | nu
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(22);
-  doc.text('COCOCOUNT', 44, 44);
+  doc.text('COCOPULSE', 44, 44);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(187, 247, 208);
   doc.text('Smart Counting. Transparent Harvesting.', 44, 62);
-  doc.text(broker?.business_name || 'COCOCOUNT Trading Co.', 44, 78);
+  doc.text(broker?.business_name || 'COCOPULSE Trading Co.', 44, 78);
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
@@ -136,7 +136,7 @@ export function downloadReceiptPDF(session: HarvestingSession, broker: User | nu
   doc.setFontSize(9);
   doc.setTextColor(100, 116, 108);
   doc.text(
-    'Generated digitally by COCOCOUNT Harvest Management Platform. Rate locked to session date.',
+    'Generated digitally by COCOPULSE Harvest Management Platform. Rate locked to session date.',
     44,
     doc.internal.pageSize.getHeight() - 40,
   );
@@ -153,10 +153,10 @@ export function exportReportsPDF(report: ReportData, broker: User | null, dateRa
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  doc.text('COCOCOUNT — Harvest & Payment Report', 40, 38);
+  doc.text('COCOPULSE — Harvest & Payment Report', 40, 38);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
-  doc.text(`${broker?.business_name || 'COCOCOUNT'} | Range: ${dateRangeLabel}`, 40, 58);
+  doc.text(`${broker?.business_name || 'COCOPULSE'} | Range: ${dateRangeLabel}`, 40, 58);
 
   autoTable(doc, {
     startY: 100,
@@ -197,7 +197,7 @@ export function exportReportsPDF(report: ReportData, broker: User | null, dateRa
     styles: { fontSize: 9 },
   });
 
-  doc.save(`COCOCOUNT_Report_${getTodayInputDate()}.pdf`);
+  doc.save(`COCOPULSE_Report_${getTodayInputDate()}.pdf`);
 }
 
 export function exportReportsExcel(report: ReportData): void {
@@ -238,7 +238,7 @@ export function exportReportsExcel(report: ReportData): void {
   );
   XLSX.utils.book_append_sheet(wb, dailySheet, 'Daily Collection');
 
-  XLSX.writeFile(wb, `COCOCOUNT_Report_${getTodayInputDate()}.xlsx`);
+  XLSX.writeFile(wb, `COCOPULSE_Report_${getTodayInputDate()}.xlsx`);
 }
 
 export function exportReportsCSV(report: ReportData): void {
@@ -287,7 +287,7 @@ export function exportReportsCSV(report: ReportData): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `COCOCOUNT_Farmer_Report_${getTodayInputDate()}.csv`;
+  a.download = `COCOPULSE_Farmer_Report_${getTodayInputDate()}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

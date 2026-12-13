@@ -1,0 +1,22 @@
+{
+  "users": [],
+  "farmers": [],
+  "farms": [],
+  "sessions": [],
+  "harvestRecords": [],
+  "countLogs": [],
+  "payments": [],
+  "receipts": [],
+  "mediaFiles": [],
+  "alerts": [],
+  "auditLogs": [],
+  "deviceEvents": [],
+  "platformSettings": {
+    "project_name": "COCOPULSE",
+    "default_coconut_rate": 15,
+    "currency": "INR",
+    "alerts_enabled": true,
+    "updated_at": "2026-12-12T17:30:24.303Z"
+  },
+  "reportsExportedCount": 0
+}

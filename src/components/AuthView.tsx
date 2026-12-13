@@ -1,20 +1,21 @@
 import { useState, type FormEvent } from 'react';
-import { Eye, EyeOff, ArrowRight, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, KeyRound, CheckCircle2, AlertCircle, Shield } from 'lucide-react';
 import { apiRequest, setMemoryToken } from '../lib/api.ts';
-import type { User } from '../types/index.ts';
+import type { Capabilities, User } from '../types/index.ts';
 import { CocoCountLogo } from './Logo.tsx';
 import { CocoPulse3DStage } from './CocoPulse3DStage.tsx';
 import { WorkspaceBackdrop } from './WorkspaceBackdrop.tsx';
 
 interface AuthViewProps {
-  onAuthenticated: (user: User) => void;
+  capabilities?: Capabilities;
+  onAuthenticated: (user: User, capabilities?: Capabilities) => void;
 }
 
 type AuthMode = 'login' | 'register' | 'forgot';
 
 const HERO_GROVE_IMAGE = '/src/assets/images/login_coconut_grove_1796966211882.jpg';
 
-export function AuthView({ onAuthenticated }: AuthViewProps) {
+export function AuthView({ capabilities, onAuthenticated }: AuthViewProps) {
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
   const [businessName, setBusinessName] = useState('');
@@ -23,6 +24,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [bootstrapAdmin, setBootstrapAdmin] = useState(false);
 
   // Forgot / Reset password flow
   const [resetStage, setResetStage] = useState<'request' | 'verify'>('request');
@@ -66,14 +68,14 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
     setLoading(true);
     try {
       if (mode === 'login') {
-        const res = await apiRequest<{ user: User; token: string }>('/api/auth/login', {
+        const res = await apiRequest<{ user: User; token: string; capabilities?: Capabilities }>('/api/auth/login', {
           method: 'POST',
           body: JSON.stringify({ email, password }),
         });
         setMemoryToken(res.token);
-        onAuthenticated(res.user);
+        onAuthenticated(res.user, res.capabilities);
       } else if (mode === 'register') {
-        const res = await apiRequest<{ user: User; token: string }>('/api/auth/register', {
+        const res = await apiRequest<{ user: User; token: string; capabilities?: Capabilities }>('/api/auth/register', {
           method: 'POST',
           body: JSON.stringify({
             name,
@@ -81,10 +83,11 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             password,
             businessName: businessName || undefined,
             mobile: mobile || undefined,
+            bootstrapAdmin: Boolean(capabilities?.needsAdminBootstrap && bootstrapAdmin),
           }),
         });
         setMemoryToken(res.token);
-        onAuthenticated(res.user);
+        onAuthenticated(res.user, res.capabilities);
       } else if (mode === 'forgot') {
         if (resetStage === 'request') {
           const res = await apiRequest<{ message: string; previewResetCode?: string }>(
@@ -397,6 +400,25 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                   className="w-full h-11 px-3.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#13221B] text-[#0F1F17] dark:text-white placeholder:text-[#8DA196] focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
                 />
               </div>
+            )}
+
+            {mode === 'register' && capabilities?.needsAdminBootstrap && (
+              <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#ECF7EE] dark:bg-[#152B1F] border border-[#C5E3CB] dark:border-[#254A35] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={bootstrapAdmin}
+                  onChange={(e) => setBootstrapAdmin(e.target.checked)}
+                  className="mt-0.5 rounded border-[#2E7D32]"
+                />
+                <span className="text-xs text-[#143D2B] dark:text-[#CBE6D6] leading-relaxed">
+                  <strong className="inline-flex items-center gap-1 font-semibold">
+                    <Shield className="w-3.5 h-3.5 text-[#2E7D32] dark:text-[#84CC16]" />
+                    Initialize as Platform Super Admin (One-Time Setup)
+                  </strong>
+                  <br />
+                  No Super Admin exists yet. Check this to claim centralized admin access; subsequent signups are always Brokers.
+                </span>
+              </label>
             )}
 
             {mode === 'forgot' && resetStage === 'verify' && (

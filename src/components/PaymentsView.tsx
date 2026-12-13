@@ -23,6 +23,7 @@ export function PaymentsView({ onOpenReceipt, onToast }: PaymentsViewProps) {
   const [referenceNumber, setReferenceNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [isAdjustment, setIsAdjustment] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
 
@@ -54,6 +55,7 @@ export function PaymentsView({ onOpenReceipt, onToast }: PaymentsViewProps) {
     setReferenceNumber('');
     setNotes('');
     setIsAdjustment(false);
+    setIdempotencyKey(`pay_${session.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
     setPayError(null);
   };
 
@@ -86,7 +88,8 @@ export function PaymentsView({ onOpenReceipt, onToast }: PaymentsViewProps) {
           payment_date: paymentDate,
           reference_number: referenceNumber,
           notes,
-          is_adjustment: isAdjustment,
+          allow_adjustment: isAdjustment,
+          idempotency_key: idempotencyKey || undefined,
         }),
       });
       onToast('success', `Recorded ${formatINR(amt)} (${method}) for ${payTarget.farmer_name}.`);

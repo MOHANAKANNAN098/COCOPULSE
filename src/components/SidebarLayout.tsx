@@ -12,6 +12,14 @@ import {
   Menu,
   X,
   Plus,
+  Shield,
+  Building2,
+  Sprout,
+  ClipboardList,
+  FileImage,
+  AlertTriangle,
+  ScrollText,
+  UserCog,
 } from 'lucide-react';
 import { t } from '../lib/i18n.ts';
 import type { NavPage, User } from '../types/index.ts';
@@ -43,8 +51,9 @@ export function SidebarLayout({
   children,
 }: SidebarLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isSuperAdmin = user.role === 'super_admin';
 
-  const navItems: Array<{ id: NavPage; label: string; icon: typeof LayoutDashboard }> = [
+  const brokerNavItems: Array<{ id: NavPage; label: string; icon: typeof LayoutDashboard }> = [
     { id: 'dashboard', label: t(user.language, 'navDashboard'), icon: LayoutDashboard },
     { id: 'farmers', label: t(user.language, 'navFarmers'), icon: Users },
     { id: 'counter', label: t(user.language, 'navCounter'), icon: ScanEye },
@@ -55,15 +64,64 @@ export function SidebarLayout({
     { id: 'settings', label: t(user.language, 'navSettings'), icon: Settings },
   ];
 
-  const activeNav = navItems.find((n) => n.id === currentPage) || navItems[0];
+  const adminNavItems: Array<{ id: NavPage; label: string; icon: typeof LayoutDashboard }> = [
+    { id: 'admin_dashboard', label: 'Admin Dashboard', icon: Shield },
+    { id: 'admin_brokers', label: 'All Brokers', icon: Building2 },
+    { id: 'admin_farmers', label: 'All Farmers', icon: Users },
+    { id: 'admin_farms', label: 'All Farms', icon: Sprout },
+    { id: 'admin_sessions', label: 'Harvest Sessions', icon: History },
+    { id: 'admin_records', label: 'Harvest Records', icon: ClipboardList },
+    { id: 'admin_payments', label: 'All Payments', icon: IndianRupee },
+    { id: 'admin_media', label: 'Media Library', icon: FileImage },
+    { id: 'admin_reports', label: 'Admin Reports', icon: BarChart3 },
+    { id: 'admin_alerts', label: 'Alerts', icon: AlertTriangle },
+    { id: 'admin_logs', label: 'Activity Logs', icon: ScrollText },
+    { id: 'admin_users', label: 'User Management', icon: UserCog },
+    { id: 'admin_settings', label: 'Admin Settings', icon: Settings },
+  ];
+
+  const allNavItems = isSuperAdmin ? [...adminNavItems, ...brokerNavItems] : brokerNavItems;
+  const activeNav = allNavItems.find((n) => n.id === currentPage) || allNavItems[0];
 
   const handleNavClick = (page: NavPage) => {
     onNavigate(page);
     setMobileMenuOpen(false);
   };
 
-  const mobileBottomItems = navItems.slice(0, 5);
+  const mobileBottomItems = isSuperAdmin
+    ? [adminNavItems[0], adminNavItems[2], adminNavItems[4], adminNavItems[7], brokerNavItems[2]]
+    : brokerNavItems.slice(0, 5);
   const initials = getInitials(user.name);
+
+  const renderNavLinks = (items: typeof brokerNavItems, compact = false) =>
+    items.map((item) => {
+      const Icon = item.icon;
+      const isActive = currentPage === item.id;
+      return (
+        <button
+          key={item.id}
+          type="button"
+          onClick={() => handleNavClick(item.id)}
+          className={`w-full flex items-center gap-3 px-3.5 ${compact ? 'py-2' : 'py-2.5'} rounded-xl text-sm transition-all duration-150 cursor-pointer whitespace-nowrap ${
+            isActive
+              ? 'bg-gradient-to-r from-[#84CC16] to-[#65A30D] text-[#071A12] font-bold shadow-[0_8px_20px_-8px_rgba(132,204,22,0.55)]'
+              : 'text-[#B2CCBE] font-medium hover:bg-white/[0.07] hover:text-white'
+          }`}
+        >
+          <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#071A12]' : 'text-[#84CC16]'}`} />
+          <span className="truncate">{item.label}</span>
+          {item.id === 'counter' && hasActiveSession && (
+            <span
+              className={`ml-auto text-[11px] font-mono font-semibold ${
+                isActive ? 'text-[#071A12]' : 'text-[#BEF264]'
+              }`}
+            >
+              Active
+            </span>
+          )}
+        </button>
+      );
+    });
 
   return (
     <div className="coco-workspace relative min-h-screen flex text-[#0F1F17] dark:text-[#ECF2EE]">
@@ -85,7 +143,7 @@ export function SidebarLayout({
         <div className="relative h-16 px-6 flex items-center border-b border-white/10">
           <button
             type="button"
-            onClick={() => handleNavClick('dashboard')}
+            onClick={() => handleNavClick(isSuperAdmin ? 'admin_dashboard' : 'dashboard')}
             className="focus:outline-none cursor-pointer"
           >
             <CocoCountLogo inverted />
@@ -93,37 +151,21 @@ export function SidebarLayout({
         </div>
 
         <nav
-          className="relative flex-1 px-3 py-5 space-y-1.5 overflow-y-auto"
+          className="relative flex-1 px-3 py-4 space-y-1 overflow-y-auto"
           aria-label="Primary Navigation"
         >
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = currentPage === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavClick(item.id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                  isActive
-                    ? 'bg-gradient-to-r from-[#84CC16] to-[#65A30D] text-[#071A12] font-bold shadow-[0_8px_20px_-8px_rgba(132,204,22,0.55)]'
-                    : 'text-[#B2CCBE] font-medium hover:bg-white/[0.07] hover:text-white'
-                }`}
-              >
-                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#071A12]' : 'text-[#84CC16]'}`} />
-                <span className="truncate">{item.label}</span>
-                {item.id === 'counter' && hasActiveSession && (
-                  <span
-                    className={`ml-auto text-[11px] font-mono font-semibold ${
-                      isActive ? 'text-[#071A12]' : 'text-[#BEF264]'
-                    }`}
-                  >
-                    Active
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {isSuperAdmin && (
+            <>
+              <div className="px-3.5 pt-1 pb-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-[#BEF264]/80">
+                Super Admin Panel
+              </div>
+              {renderNavLinks(adminNavItems, true)}
+              <div className="px-3.5 pt-4 pb-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-[#8FAEA0]">
+                Broker Workspace
+              </div>
+            </>
+          )}
+          {renderNavLinks(brokerNavItems, isSuperAdmin)}
         </nav>
 
         <div className="relative p-4 border-t border-white/10 space-y-3 bg-[#05130D]/60">
@@ -133,7 +175,9 @@ export function SidebarLayout({
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-white truncate">{user.name}</p>
-              <p className="text-xs text-[#91B2A0] truncate">{user.business_name}</p>
+              <p className="text-xs text-[#91B2A0] truncate">
+                {isSuperAdmin ? 'Super Admin' : user.business_name}
+              </p>
             </div>
           </div>
           <button
@@ -167,26 +211,19 @@ export function SidebarLayout({
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = currentPage === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleNavClick(item.id)}
-                    className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm transition-colors whitespace-nowrap ${
-                      isActive
-                        ? 'bg-gradient-to-r from-[#84CC16] to-[#65A30D] text-[#071A12] font-bold'
-                        : 'text-[#B2CCBE] font-medium hover:bg-white/[0.07]'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#071A12]' : 'text-[#84CC16]'}`} />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
+            <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+              {isSuperAdmin && (
+                <>
+                  <div className="px-3.5 pt-1 pb-1 text-[10px] font-mono font-bold uppercase tracking-widest text-[#BEF264]/80">
+                    Super Admin Panel
+                  </div>
+                  {renderNavLinks(adminNavItems, true)}
+                  <div className="px-3.5 pt-3 pb-1 text-[10px] font-mono font-bold uppercase tracking-widest text-[#8FAEA0]">
+                    Broker Workspace
+                  </div>
+                </>
+              )}
+              {renderNavLinks(brokerNavItems, true)}
             </nav>
             <div className="p-4 border-t border-white/10 bg-[#05130D]/60">
               <p className="text-sm font-semibold truncate text-white">{user.name}</p>

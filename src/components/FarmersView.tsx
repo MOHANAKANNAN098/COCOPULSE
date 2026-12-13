@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, type FormEvent } from 'react';
+import { useEffect, useState, useCallback, type ChangeEvent, type FormEvent } from 'react';
 import {
   Search,
   UserPlus,
@@ -10,16 +10,19 @@ import {
   Phone,
   MapPin,
   AlertTriangle,
+  Plus,
+  Camera,
+  Sprout,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api.ts';
 import { formatDate, formatINR, formatNumber, getTodayInputDate } from '../lib/format.ts';
-import type { Farmer, HarvestingSession, PaymentRecord, User } from '../types/index.ts';
+import type { Farm, Farmer, HarvestingSession, MediaFileRecord, PaymentRecord, User } from '../types/index.ts';
 
 interface FarmersViewProps {
   user: User;
   openAddOnMount?: boolean;
   onConsumeOpenAdd?: () => void;
-  onStartCountingForFarmer: (farmerId: number) => void;
+  onStartCountingForFarmer: (farmerId: string) => void;
   onOpenReceipt: (session: HarvestingSession) => void;
   onToast: (type: 'success' | 'error' | 'info', message: string) => void;
 }
@@ -29,8 +32,12 @@ interface FarmerFormState {
   mobile: string;
   village: string;
   district: string;
+  state: string;
+  pin_code: string;
   address: string;
   farm_name: string;
+  gps_latitude: string;
+  gps_longitude: string;
   rate_per_coconut: string;
   registration_date: string;
   notes: string;
@@ -60,8 +67,12 @@ export function FarmersView({
     mobile: '',
     village: '',
     district: '',
+    state: 'Tamil Nadu',
+    pin_code: '',
     address: '',
     farm_name: '',
+    gps_latitude: '',
+    gps_longitude: '',
     rate_per_coconut: String(user.default_rate || 15),
     registration_date: getTodayInputDate(),
     notes: '',
@@ -74,10 +85,23 @@ export function FarmersView({
   // Farmer Details Drawer
   const [detailData, setDetailData] = useState<{
     farmer: Farmer;
+    farms: Farm[];
     sessions: HarvestingSession[];
     payments: PaymentRecord[];
+    mediaFiles?: MediaFileRecord[];
   } | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [addingFarm, setAddingFarm] = useState(false);
+  const [savingFarm, setSavingFarm] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [farmForm, setFarmForm] = useState({
+    farm_name: '',
+    gps_latitude: '',
+    gps_longitude: '',
+    address: '',
+    village: '',
+    district: '',
+  });
 
   const loadFarmers = useCallback(async () => {
     setLoading(true);
@@ -107,8 +131,12 @@ export function FarmersView({
       mobile: '',
       village: '',
       district: '',
+      state: 'Tamil Nadu',
+      pin_code: '',
       address: '',
       farm_name: '',
+      gps_latitude: '',
+      gps_longitude: '',
       rate_per_coconut: String(user.default_rate || 15),
       registration_date: getTodayInputDate(),
       notes: '',
@@ -131,8 +159,12 @@ export function FarmersView({
       mobile: farmer.mobile,
       village: farmer.village,
       district: farmer.district,
+      state: farmer.state || '',
+      pin_code: farmer.pin_code || '',
       address: farmer.address,
       farm_name: farmer.farm_name,
+      gps_latitude: '',
+      gps_longitude: '',
       rate_per_coconut: String(farmer.rate_per_coconut),
       registration_date: farmer.registration_date,
       notes: farmer.notes,
@@ -149,18 +181,35 @@ export function FarmersView({
       return;
     }
 
+    const latVal = form.gps_latitude.trim() ? Number(form.gps_latitude) : null;
+    const lngVal = form.gps_longitude.trim() ? Number(form.gps_longitude) : null;
+    const payload = {
+      farmer_name: form.farmer_name,
+      mobile: form.mobile,
+      village: form.village,
+      district: form.district,
+      state: form.state || undefined,
+      pin_code: form.pin_code || undefined,
+      address: form.address || undefined,
+      farm_name: form.farm_name || undefined,
+      gps_latitude: latVal !== null && Number.isFinite(latVal) ? latVal : null,
+      gps_longitude: lngVal !== null && Number.isFinite(lngVal) ? lngVal : null,
+      rate_per_coconut: rateNum,
+      notes: form.notes || undefined,
+    };
+
     setSaving(true);
     try {
       if (editingFarmer) {
         await apiRequest(`/api/farmers/${editingFarmer.id}`, {
           method: 'PUT',
-          body: JSON.stringify({ ...form, rate_per_coconut: rateNum }),
+          body: JSON.stringify(payload),
         });
         onToast('success', `${form.farmer_name} updated. Historical session rates remain unchanged.`);
       } else {
         const res = await apiRequest<{ farmer: Farmer }>('/api/farmers', {
           method: 'POST',
-          body: JSON.stringify({ ...form, rate_per_coconut: rateNum }),
+          body: JSON.stringify(payload),
         });
         onToast('success', `Registered ${res.farmer.farmer_name} (${res.farmer.farmer_code}).`);
       }
@@ -178,7 +227,7 @@ export function FarmersView({
     setDeleting(true);
     try {
       await apiRequest(`/api/farmers/${deleteTarget.id}`, { method: 'DELETE' });
-      onToast('info', `Deleted ${deleteTarget.farmer_name} (${deleteTarget.farmer_code}).`);
+      onToast('info', `Archived/removed ${deleteTarget.farmer_name} (${deleteTarget.farmer_code}).`);
       setDeleteTarget(null);
       if (detailData?.farmer.id === deleteTarget.id) {
         setDetailData(null);
@@ -191,20 +240,97 @@ export function FarmersView({
     }
   };
 
-  const openFarmerDetails = async (farmerId: number) => {
+  const openFarmerDetails = async (farmerId: string) => {
     setDetailLoading(true);
     try {
       const res = await apiRequest<{
         farmer: Farmer;
+        farms: Farm[];
         sessions: HarvestingSession[];
         payments: PaymentRecord[];
+        mediaFiles?: MediaFileRecord[];
       }>(`/api/farmers/${farmerId}`);
       setDetailData(res);
+      setAddingFarm(false);
+      setFarmForm({
+        farm_name: '',
+        gps_latitude: '',
+        gps_longitude: '',
+        address: res.farmer.address || '',
+        village: res.farmer.village || '',
+        district: res.farmer.district || '',
+      });
     } catch (err) {
       onToast('error', err instanceof Error ? err.message : 'Unable to load farmer details.');
     } finally {
       setDetailLoading(false);
     }
+  };
+
+  const handleAddFarm = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!detailData) return;
+    setSavingFarm(true);
+    try {
+      const lat = farmForm.gps_latitude.trim() ? Number(farmForm.gps_latitude) : null;
+      const lng = farmForm.gps_longitude.trim() ? Number(farmForm.gps_longitude) : null;
+      await apiRequest('/api/farms', {
+        method: 'POST',
+        body: JSON.stringify({
+          farmer_id: detailData.farmer.id,
+          farm_name: farmForm.farm_name,
+          gps_latitude: lat !== null && Number.isFinite(lat) ? lat : null,
+          gps_longitude: lng !== null && Number.isFinite(lng) ? lng : null,
+          address: farmForm.address || undefined,
+          village: farmForm.village || detailData.farmer.village,
+          district: farmForm.district || detailData.farmer.district,
+        }),
+      });
+      onToast('success', `Farm "${farmForm.farm_name}" linked to ${detailData.farmer.farmer_name}.`);
+      await openFarmerDetails(detailData.farmer.id);
+      await loadFarmers();
+    } catch (err) {
+      onToast('error', err instanceof Error ? err.message : 'Failed to register farm.');
+    } finally {
+      setSavingFarm(false);
+    }
+  };
+
+  const handleUploadEntityPhoto = (
+    e: ChangeEvent<HTMLInputElement>,
+    category: 'farmer_photo' | 'farm_photo',
+    farmId?: string,
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file || !detailData) return;
+    if (!file.type.startsWith('image/')) {
+      onToast('error', 'Select a valid JPG, PNG, or WebP photo.');
+      return;
+    }
+    setUploadingPhoto(true);
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        await apiRequest('/api/media/upload', {
+          method: 'POST',
+          body: JSON.stringify({
+            file_name: file.name,
+            file_type: file.type,
+            category,
+            base64_data: String(reader.result || ''),
+            farmer_id: detailData.farmer.id,
+            farm_id: farmId || null,
+          }),
+        });
+        onToast('success', `${category === 'farm_photo' ? 'Farm' : 'Farmer'} photo uploaded & synced.`);
+        await openFarmerDetails(detailData.farmer.id);
+      } catch (err) {
+        onToast('error', err instanceof Error ? err.message : 'Photo upload failed.');
+      } finally {
+        setUploadingPhoto(false);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const districts = Array.from(new Set(farmers.map((f) => f.district).filter(Boolean))).sort();
@@ -500,6 +626,26 @@ export function FarmersView({
                     className="w-full h-11 px-3.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#13221B] text-sm font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
                   />
                 </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">State</label>
+                  <input
+                    type="text"
+                    value={form.state}
+                    onChange={(e) => setForm({ ...form, state: e.target.value })}
+                    placeholder="e.g., Tamil Nadu"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#13221B] text-sm focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">PIN Code</label>
+                  <input
+                    type="text"
+                    value={form.pin_code}
+                    onChange={(e) => setForm({ ...form, pin_code: e.target.value })}
+                    placeholder="e.g., 642001"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#13221B] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
+                  />
+                </div>
                 <div className="sm:col-span-2">
                   <label className="block text-sm font-medium mb-1">Full Address</label>
                   <input
@@ -510,6 +656,32 @@ export function FarmersView({
                     className="w-full h-11 px-3.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#13221B] text-sm focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
                   />
                 </div>
+                {!editingFarmer && (
+                  <>
+                    <div>
+                      <label className="block text-sm font-medium mb-1">Primary Farm GPS Latitude (Optional)</label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={form.gps_latitude}
+                        onChange={(e) => setForm({ ...form, gps_latitude: e.target.value })}
+                        placeholder="e.g., 10.6582"
+                        className="w-full h-11 px-3.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#13221B] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium mb-1">Primary Farm GPS Longitude (Optional)</label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={form.gps_longitude}
+                        onChange={(e) => setForm({ ...form, gps_longitude: e.target.value })}
+                        placeholder="e.g., 77.0085"
+                        className="w-full h-11 px-3.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#13221B] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
+                      />
+                    </div>
+                  </>
+                )}
                 <div>
                   <label className="block text-sm font-medium mb-1">Registration Date</label>
                   <input
@@ -663,7 +835,7 @@ export function FarmersView({
                   </div>
                 )}
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     onClick={() => {
@@ -676,6 +848,163 @@ export function FarmersView({
                     <ScanEye className="w-4 h-4 text-[#BEF264]" />
                     Start Coconut Counting
                   </button>
+                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] hover:border-[#2E7D32] text-xs font-semibold cursor-pointer">
+                    <Camera className="w-4 h-4 text-[#2E7D32] dark:text-[#84CC16]" />
+                    {uploadingPhoto ? 'Uploading...' : 'Upload Farmer Photo'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={uploadingPhoto}
+                      onChange={(e) => handleUploadEntityPhoto(e, 'farmer_photo')}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                {/* Registered Farms & Groves (Multiple Farms Per Farmer) */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-sm font-bold flex items-center gap-1.5">
+                      <Sprout className="w-4 h-4 text-[#2E7D32] dark:text-[#84CC16]" />
+                      Registered Farms ({detailData.farms?.length || 0})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setAddingFarm((v) => !v)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#EDF6EE] dark:bg-[#193325] text-[#143D2B] dark:text-[#BEF264] text-xs font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Farm
+                    </button>
+                  </div>
+
+                  {addingFarm && (
+                    <form
+                      onSubmit={handleAddFarm}
+                      className="p-4 rounded-xl bg-[#F6F8F7] dark:bg-[#15241D] border border-[#DCE5DF] dark:border-[#243B30] space-y-3"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-medium mb-1">Farm / Grove Name *</label>
+                          <input
+                            type="text"
+                            required
+                            value={farmForm.farm_name}
+                            onChange={(e) => setFarmForm({ ...farmForm, farm_name: e.target.value })}
+                            placeholder="e.g., East Canal Coconut Plot"
+                            className="w-full h-9 px-3 rounded-lg border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#101C16] text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium mb-1">GPS Latitude</label>
+                          <input
+                            type="number"
+                            step="any"
+                            value={farmForm.gps_latitude}
+                            onChange={(e) => setFarmForm({ ...farmForm, gps_latitude: e.target.value })}
+                            placeholder="10.6582"
+                            className="w-full h-9 px-3 rounded-lg border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#101C16] text-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium mb-1">GPS Longitude</label>
+                          <input
+                            type="number"
+                            step="any"
+                            value={farmForm.gps_longitude}
+                            onChange={(e) => setFarmForm({ ...farmForm, gps_longitude: e.target.value })}
+                            placeholder="77.0085"
+                            className="w-full h-9 px-3 rounded-lg border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#101C16] text-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium mb-1">Village</label>
+                          <input
+                            type="text"
+                            value={farmForm.village}
+                            onChange={(e) => setFarmForm({ ...farmForm, village: e.target.value })}
+                            className="w-full h-9 px-3 rounded-lg border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#101C16] text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium mb-1">District</label>
+                          <input
+                            type="text"
+                            value={farmForm.district}
+                            onChange={(e) => setFarmForm({ ...farmForm, district: e.target.value })}
+                            className="w-full h-9 px-3 rounded-lg border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#101C16] text-xs"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setAddingFarm(false)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingFarm}
+                          className="px-4 py-1.5 rounded-lg bg-[#143D2B] text-white text-xs font-semibold cursor-pointer"
+                        >
+                          {savingFarm ? 'Saving...' : 'Save Farm'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {!detailData.farms || detailData.farms.length === 0 ? (
+                    <p className="text-xs text-[#6A7F73]">No separate farms registered yet. Add one above to track GPS coordinates and farm-wise harvests.</p>
+                  ) : (
+                    <div className="divide-y divide-[#EDF2EF] dark:divide-[#1D3026] border border-[#E2EAE5] dark:border-[#1E3328] rounded-xl overflow-hidden">
+                      {detailData.farms.map((farm) => (
+                        <div key={farm.id} className="p-3.5 flex items-center justify-between gap-3 text-xs">
+                          <div>
+                            <div className="font-semibold text-[#0F1F17] dark:text-white">
+                              {farm.farm_name}{' '}
+                              <span className="font-mono text-[11px] text-[#5C7065] dark:text-[#8FA89A]">
+                                ({farm.farm_code})
+                              </span>
+                            </div>
+                            <div className="text-[#5C7065] dark:text-[#8FA89A] mt-0.5">
+                              {farm.village}, {farm.district}
+                              {farm.gps_latitude !== null && farm.gps_longitude !== null && (
+                                <>
+                                  {' · '}
+                                  <a
+                                    href={`https://maps.google.com/?q=${farm.gps_latitude},${farm.gps_longitude}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="font-mono text-[#2E7D32] dark:text-[#84CC16] hover:underline"
+                                  >
+                                    GPS {farm.gps_latitude.toFixed(4)}, {farm.gps_longitude.toFixed(4)}
+                                  </a>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="font-mono font-semibold tabular-nums">
+                              {formatNumber(farm.total_coconuts || 0)} nuts
+                            </span>
+                            <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D4DFD8] dark:border-[#274034] hover:border-[#2E7D32] text-[11px] font-semibold cursor-pointer">
+                              <Camera className="w-3 h-3" />
+                              Photo
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                disabled={uploadingPhoto}
+                                onChange={(e) => handleUploadEntityPhoto(e, 'farm_photo', farm.id)}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Individual Harvesting History */}

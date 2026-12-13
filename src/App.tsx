@@ -11,20 +11,33 @@ import { SessionsHistoryView } from './components/SessionsHistoryView.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { SidebarLayout } from './components/SidebarLayout.tsx';
 import { ToastContainer, type ToastMessage } from './components/Toast.tsx';
+import { AdminBrokersUsersView } from './components/admin/AdminBrokersUsersView.tsx';
+import { AdminDashboardView } from './components/admin/AdminDashboardView.tsx';
+import { AdminFarmersFarmsView } from './components/admin/AdminFarmersFarmsView.tsx';
+import { AdminMediaLibraryView } from './components/admin/AdminMediaLibraryView.tsx';
+import { AdminOperationsView } from './components/admin/AdminOperationsView.tsx';
+import { AdminPaymentsReportsView } from './components/admin/AdminPaymentsReportsView.tsx';
+import { AdminSessionsRecordsView } from './components/admin/AdminSessionsRecordsView.tsx';
 import { apiRequest, setMemoryToken } from './lib/api.ts';
 import type { Capabilities, HarvestingSession, NavPage, User } from './types/index.ts';
 
+const DEFAULT_CAPABILITIES: Capabilities = {
+  geminiConfigured: false,
+  customYoloConfigured: false,
+  supabaseConnected: false,
+  supabaseUrl: 'https://blkchxzzvqbvoiaspvhm.supabase.co',
+  storageMode: 'local_server_fallback',
+  needsAdminBootstrap: false,
+};
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
-  const [capabilities, setCapabilities] = useState<Capabilities>({
-    geminiConfigured: true,
-    customYoloConfigured: false,
-  });
+  const [capabilities, setCapabilities] = useState<Capabilities>(DEFAULT_CAPABILITIES);
   const [authChecked, setAuthChecked] = useState(false);
 
   const [currentPage, setCurrentPage] = useState<NavPage>('dashboard');
   const [hasActiveSession, setHasActiveSession] = useState(false);
-  const [preselectedFarmerId, setPreselectedFarmerId] = useState<number | null>(null);
+  const [preselectedFarmerId, setPreselectedFarmerId] = useState<string | null>(null);
   const [openAddFarmerModal, setOpenAddFarmerModal] = useState(false);
   const [receiptSession, setReceiptSession] = useState<HarvestingSession | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -51,24 +64,31 @@ export default function App() {
     }
   }, [user?.theme]);
 
-  // Restore persistent broker session via HttpOnly cookie
+  // Restore persistent session via HttpOnly cookie & check live capabilities
   useEffect(() => {
     apiRequest<{ user: User; capabilities: Capabilities }>('/api/auth/me')
       .then((res) => {
         setUser(res.user);
         setCapabilities(res.capabilities);
+        setCurrentPage(res.user.role === 'super_admin' ? 'admin_dashboard' : 'dashboard');
       })
       .catch(() => {
         setUser(null);
+        apiRequest<{ capabilities: Capabilities }>('/api/health')
+          .then((h) => {
+            if (h.capabilities) setCapabilities(h.capabilities);
+          })
+          .catch(() => {});
       })
       .finally(() => {
         setAuthChecked(true);
       });
   }, []);
 
-  const handleAuthenticated = (authedUser: User) => {
+  const handleAuthenticated = (authedUser: User, nextCaps?: Capabilities) => {
     setUser(authedUser);
-    setCurrentPage('dashboard');
+    if (nextCaps) setCapabilities(nextCaps);
+    setCurrentPage(authedUser.role === 'super_admin' ? 'admin_dashboard' : 'dashboard');
     addToast('success', `Welcome back, ${authedUser.name}.`);
   };
 
@@ -83,9 +103,14 @@ export default function App() {
     setHasActiveSession(false);
     setReceiptSession(null);
     setCurrentPage('dashboard');
+    apiRequest<{ capabilities: Capabilities }>('/api/health')
+      .then((h) => {
+        if (h.capabilities) setCapabilities(h.capabilities);
+      })
+      .catch(() => {});
   };
 
-  const handleStartCountingForFarmer = (farmerId: number) => {
+  const handleStartCountingForFarmer = (farmerId: string) => {
     setPreselectedFarmerId(farmerId);
     setCurrentPage('counter');
   };
@@ -93,6 +118,16 @@ export default function App() {
   const handleQuickAddFarmer = () => {
     setOpenAddFarmerModal(true);
     setCurrentPage('farmers');
+  };
+
+  const handleNavigate = (page: NavPage) => {
+    // Enforce client-side guard on admin routes (server enforces authoritative RBAC)
+    if (page.startsWith('admin_') && user?.role !== 'super_admin') {
+      addToast('error', 'Super Admin authorization required.');
+      setCurrentPage('dashboard');
+      return;
+    }
+    setCurrentPage(page);
   };
 
   if (!authChecked) {
@@ -108,25 +143,77 @@ export default function App() {
   if (!user) {
     return (
       <>
-        <AuthView onAuthenticated={handleAuthenticated} />
+        <AuthView capabilities={capabilities} onAuthenticated={handleAuthenticated} />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       </>
     );
   }
+
+  const isSuperAdmin = user.role === 'super_admin';
 
   return (
     <>
       <SidebarLayout
         user={user}
         currentPage={currentPage}
-        onNavigate={setCurrentPage}
+        onNavigate={handleNavigate}
         onLogout={() => void handleLogout()}
         hasActiveSession={hasActiveSession}
       >
+        {/* CENTRALIZED SUPER ADMIN PANEL ROUTES (strictly super_admin) */}
+        {isSuperAdmin && currentPage === 'admin_dashboard' && (
+          <AdminDashboardView onNavigate={handleNavigate} />
+        )}
+        {isSuperAdmin && currentPage === 'admin_brokers' && (
+          <AdminBrokersUsersView mode="brokers" onToast={addToast} />
+        )}
+        {isSuperAdmin && currentPage === 'admin_users' && (
+          <AdminBrokersUsersView mode="users" onToast={addToast} />
+        )}
+        {isSuperAdmin && currentPage === 'admin_farmers' && (
+          <AdminFarmersFarmsView mode="farmers" onToast={addToast} />
+        )}
+        {isSuperAdmin && currentPage === 'admin_farms' && (
+          <AdminFarmersFarmsView mode="farms" onToast={addToast} />
+        )}
+        {isSuperAdmin && currentPage === 'admin_sessions' && (
+          <AdminSessionsRecordsView
+            mode="sessions"
+            onOpenReceipt={setReceiptSession}
+            onToast={addToast}
+          />
+        )}
+        {isSuperAdmin && currentPage === 'admin_records' && (
+          <AdminSessionsRecordsView
+            mode="records"
+            onOpenReceipt={setReceiptSession}
+            onToast={addToast}
+          />
+        )}
+        {isSuperAdmin && currentPage === 'admin_payments' && (
+          <AdminPaymentsReportsView mode="payments" user={user} onToast={addToast} />
+        )}
+        {isSuperAdmin && currentPage === 'admin_reports' && (
+          <AdminPaymentsReportsView mode="reports" user={user} onToast={addToast} />
+        )}
+        {isSuperAdmin && currentPage === 'admin_media' && (
+          <AdminMediaLibraryView onToast={addToast} />
+        )}
+        {isSuperAdmin && currentPage === 'admin_alerts' && (
+          <AdminOperationsView mode="alerts" onToast={addToast} />
+        )}
+        {isSuperAdmin && currentPage === 'admin_logs' && (
+          <AdminOperationsView mode="logs" onToast={addToast} />
+        )}
+        {isSuperAdmin && currentPage === 'admin_settings' && (
+          <AdminOperationsView mode="settings" onToast={addToast} />
+        )}
+
+        {/* EXISTING BROKER PANEL ROUTES (100% PRESERVED) */}
         {currentPage === 'dashboard' && (
           <DashboardView
             user={user}
-            onNavigate={setCurrentPage}
+            onNavigate={handleNavigate}
             onOpenReceipt={setReceiptSession}
             onStartQuickFarmer={handleQuickAddFarmer}
             onToast={addToast}
@@ -151,7 +238,7 @@ export default function App() {
             onClearPreselectedFarmer={() => setPreselectedFarmerId(null)}
             capabilities={capabilities}
             onOpenReceipt={setReceiptSession}
-            onGoToPayments={() => setCurrentPage('payments')}
+            onGoToPayments={() => handleNavigate('payments')}
             onGoToAddFarmer={handleQuickAddFarmer}
             onToast={addToast}
             onActiveSessionChange={setHasActiveSession}

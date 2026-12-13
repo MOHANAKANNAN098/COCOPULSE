@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, type FormEvent } from 'react';
 import { Search, Eye, FileText, X, Edit3, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api.ts';
 import { formatDate, formatINR, formatNumber } from '../lib/format.ts';
-import type { CountLog, Farmer, HarvestingSession, PaymentRecord } from '../types/index.ts';
+import type { CountLog, Farmer, HarvestingSession, MediaFileRecord, PaymentRecord } from '../types/index.ts';
 
 interface SessionsHistoryViewProps {
   onOpenReceipt: (session: HarvestingSession) => void;
@@ -27,6 +27,7 @@ export function SessionsHistoryView({ onOpenReceipt, onToast }: SessionsHistoryV
     session: HarvestingSession;
     countLogs: CountLog[];
     payments: PaymentRecord[];
+    mediaFiles?: MediaFileRecord[];
   } | null>(null);
   const [correcting, setCorrecting] = useState(false);
   const [correctionCount, setCorrectionCount] = useState('');
@@ -65,12 +66,13 @@ export function SessionsHistoryView({ onOpenReceipt, onToast }: SessionsHistoryV
     void loadSessions();
   }, [loadSessions]);
 
-  const openDetail = async (sessionId: number) => {
+  const openDetail = async (sessionId: string) => {
     try {
       const res = await apiRequest<{
         session: HarvestingSession;
         countLogs: CountLog[];
         payments: PaymentRecord[];
+        mediaFiles?: MediaFileRecord[];
       }>(`/api/sessions/${sessionId}`);
       setDetail(res);
       setCorrecting(false);
@@ -495,6 +497,39 @@ export function SessionsHistoryView({ onOpenReceipt, onToast }: SessionsHistoryV
                   </div>
                 )}
               </div>
+
+              {/* Linked Session Media Files */}
+              {detail.mediaFiles && detail.mediaFiles.length > 0 && (
+                <div>
+                  <h4 className="font-display text-sm font-bold mb-2.5">
+                    Uploaded Media &amp; Receipts ({detail.mediaFiles.length})
+                  </h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {detail.mediaFiles.map((file) => (
+                      <a
+                        key={file.id}
+                        href={file.signed_url || '#'}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-2 rounded-xl border border-[#E2EAE5] dark:border-[#1E3328] hover:border-[#2E7D32] transition-colors text-xs space-y-1.5"
+                      >
+                        {file.file_type.startsWith('image/') && file.signed_url ? (
+                          <img
+                            src={file.signed_url}
+                            alt={file.file_name}
+                            className="w-full h-24 object-cover rounded-lg"
+                          />
+                        ) : (
+                          <div className="w-full h-24 rounded-lg bg-[#F2F6F3] dark:bg-[#172820] flex items-center justify-center font-mono text-[11px] uppercase">
+                            {file.category.replace(/_/g, ' ')}
+                          </div>
+                        )}
+                        <div className="truncate font-medium">{file.file_name}</div>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -150,7 +150,7 @@ export function SettingsView({ user, onUserUpdated, onToast }: SettingsViewProps
       const json = await apiRequest<{
         ok?: boolean;
         duplicate?: boolean;
-        appliedToSessionId?: number | null;
+        appliedToSessionId?: string | null;
         updatedCount?: number | null;
       }>('/api/iot/count-event', {
         method: 'POST',

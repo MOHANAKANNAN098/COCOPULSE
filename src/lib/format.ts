@@ -41,7 +41,7 @@ export function getTodayInputDate(): string {
   return `${y}-${m}-${d}`;
 }
 
-export function downloadReceiptPDF(session: HarvestingSession, broker: User | null): void {
+function buildReceiptDoc(session: HarvestingSession, broker: User | null): jsPDF {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -85,7 +85,7 @@ export function downloadReceiptPDF(session: HarvestingSession, broker: User | nu
     `Farmer Name: ${session.farmer_name || '—'}`,
     `Farmer ID: ${session.farmer_code || '—'}`,
     `Mobile: ${session.mobile || '—'}`,
-    `Location: ${[session.village, session.district].filter(Boolean).join(', ') || '—'}`,
+    `Location: ${[session.farm_name, session.village, session.district].filter(Boolean).join(', ') || '—'}`,
   ];
   leftLines.forEach((line, i) => doc.text(line, 44, 158 + i * 18));
 
@@ -141,6 +141,16 @@ export function downloadReceiptPDF(session: HarvestingSession, broker: User | nu
     doc.internal.pageSize.getHeight() - 40,
   );
 
+  return doc;
+}
+
+export function getReceiptPDFBase64(session: HarvestingSession, broker: User | null): string {
+  const doc = buildReceiptDoc(session, broker);
+  return doc.output('datauristring');
+}
+
+export function downloadReceiptPDF(session: HarvestingSession, broker: User | null): void {
+  const doc = buildReceiptDoc(session, broker);
   doc.save(`${session.receipt_number || session.session_code}.pdf`);
 }
 

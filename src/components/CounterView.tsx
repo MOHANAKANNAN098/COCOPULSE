@@ -20,15 +20,17 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../lib/api.ts';
 import { formatDate, formatINR, formatNumber, getTodayInputDate } from '../lib/format.ts';
+import { analyzeCoconutImageClientSide } from '../lib/visionCounter.ts';
 import type {
   Capabilities,
   CoconutAnalysisResult,
+  Farm,
   Farmer,
   HarvestingSession,
 } from '../types/index.ts';
 
 interface CounterViewProps {
-  preselectedFarmerId: number | null;
+  preselectedFarmerId: string | null;
   onClearPreselectedFarmer: () => void;
   capabilities: Capabilities;
   onOpenReceipt: (session: HarvestingSession) => void;
@@ -77,7 +79,9 @@ export function CounterView({
   onActiveSessionChange,
 }: CounterViewProps) {
   const [farmers, setFarmers] = useState<Farmer[]>([]);
-  const [selectedFarmerId, setSelectedFarmerId] = useState<number | ''>('');
+  const [farmerFarms, setFarmerFarms] = useState<Farm[]>([]);
+  const [selectedFarmerId, setSelectedFarmerId] = useState<string>('');
+  const [selectedFarmId, setSelectedFarmId] = useState<string>('');
   const [collectionDate, setCollectionDate] = useState(getTodayInputDate());
   const [activeSession, setActiveSession] = useState<HarvestingSession | null>(null);
   const [completedSummary, setCompletedSummary] = useState<HarvestingSession | null>(null);
@@ -180,7 +184,24 @@ export function CounterView({
     void loadInitialData();
   }, [loadInitialData]);
 
-  const selectedFarmer = farmers.find((f) => f.id === Number(selectedFarmerId)) || null;
+  useEffect(() => {
+    if (!selectedFarmerId) {
+      setFarmerFarms([]);
+      setSelectedFarmId('');
+      return;
+    }
+    apiRequest<{ farms: Farm[] }>(`/api/farms?farmerId=${encodeURIComponent(selectedFarmerId)}`)
+      .then((res) => {
+        setFarmerFarms(res.farms);
+        setSelectedFarmId(res.farms[0]?.id || '');
+      })
+      .catch(() => {
+        setFarmerFarms([]);
+        setSelectedFarmId('');
+      });
+  }, [selectedFarmerId]);
+
+  const selectedFarmer = farmers.find((f) => f.id === selectedFarmerId) || null;
 
   const handleStartCollection = async () => {
     if (!selectedFarmer) {
@@ -194,6 +215,7 @@ export function CounterView({
         method: 'POST',
         body: JSON.stringify({
           farmer_id: selectedFarmer.id,
+          farm_id: selectedFarmId || null,
           collection_date: collectionDate,
         }),
       });
@@ -285,29 +307,73 @@ export function CounterView({
     }
   };
 
+  const syncHarvestImageToStorage = async (
+    base64DataUrl: string,
+    mimeType: string,
+    fileName: string,
+    category: 'coconut_detection' | 'harvest_verification',
+  ) => {
+    if (!activeSession) return;
+    try {
+      await apiRequest('/api/media/upload', {
+        method: 'POST',
+        body: JSON.stringify({
+          file_name: fileName,
+          file_type: mimeType || 'image/jpeg',
+          category,
+          base64_data: base64DataUrl,
+          farmer_id: activeSession.farmer_id,
+          farm_id: activeSession.farm_id || null,
+          session_id: activeSession.id,
+        }),
+      });
+    } catch {
+      // Do not interrupt broker counting if background storage upload fails
+    }
+  };
+
   const runAiImageAnalysis = async (
     base64DataUrl: string,
     mimeType: string,
     sourceMode: 'gemini_vision' | 'camera_capture',
+    fileName?: string,
   ) => {
     setAnalyzing(true);
     setAnalysisError(null);
     setAnalysisResult(null);
+
+    // Synchronize the submitted harvest image to private Storage + PostgreSQL media metadata
+    void syncHarvestImageToStorage(
+      base64DataUrl,
+      mimeType,
+      fileName || `${activeSession?.session_code || 'harvest'}_${Date.now()}.jpg`,
+      sourceMode === 'camera_capture' ? 'harvest_verification' : 'coconut_detection',
+    );
+
     try {
-      const result = await apiRequest<CoconutAnalysisResult>('/api/ai/count-coconuts', {
-        method: 'POST',
-        body: JSON.stringify({
-          imageBase64: base64DataUrl,
-          mimeType,
-        }),
-      });
+      let result: CoconutAnalysisResult;
+      try {
+        const res = await apiRequest<{ analysis: CoconutAnalysisResult }>('/api/ai/count-coconuts', {
+          method: 'POST',
+          body: JSON.stringify({
+            imageBase64: base64DataUrl,
+            mimeType,
+            sessionId: activeSession?.id || null,
+          }),
+        });
+        result = res.analysis;
+      } catch {
+        // Fallback to local on-device browser computer vision if server Gemini call is unavailable
+        result = await analyzeCoconutImageClientSide(base64DataUrl);
+      }
+
       setAnalysisResult(result);
       setVerifiedBatchCount(String(result.estimatedCount));
       setBatchCorrectionNote('');
       setLastSource(sourceMode);
       onToast(
         'info',
-        `AI estimated ${result.estimatedCount} coconut(s) (${result.confidence} confidence). Please verify before applying.`,
+        `AI estimated ${result.estimatedCount} coconut(s) (${result.confidence} confidence). Image archived & ready for verification.`,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'AI image analysis failed.';
@@ -332,7 +398,7 @@ export function CounterView({
     const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
     setPreviewUrl(dataUrl);
     setPreviewMime('image/jpeg');
-    await runAiImageAnalysis(dataUrl, 'image/jpeg', 'camera_capture');
+    await runAiImageAnalysis(dataUrl, 'image/jpeg', 'camera_capture', `camera_frame_${Date.now()}.jpg`);
   };
 
   const handleImageFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -349,6 +415,7 @@ export function CounterView({
       setPreviewMime(file.type || 'image/jpeg');
       setAnalysisResult(null);
       setAnalysisError(null);
+      void syncHarvestImageToStorage(dataUrl, file.type || 'image/jpeg', file.name, 'coconut_detection');
     };
     reader.readAsDataURL(file);
   };
@@ -625,7 +692,7 @@ export function CounterView({
                   <label className="block text-sm font-medium mb-1.5">Select Farmer *</label>
                   <select
                     value={selectedFarmerId}
-                    onChange={(e) => setSelectedFarmerId(Number(e.target.value))}
+                    onChange={(e) => setSelectedFarmerId(e.target.value)}
                     className="w-full h-12 px-3.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#13221B] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
                   >
                     {farmers.map((f) => (
@@ -644,6 +711,23 @@ export function CounterView({
                     className="w-full h-12 px-3.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#13221B] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
                   />
                 </div>
+                {farmerFarms.length > 0 && (
+                  <div className="sm:col-span-3">
+                    <label className="block text-sm font-medium mb-1.5">Select Farm / Grove (Optional)</label>
+                    <select
+                      value={selectedFarmId}
+                      onChange={(e) => setSelectedFarmId(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#D4DFD8] dark:border-[#274034] bg-white dark:bg-[#13221B] text-sm focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
+                    >
+                      <option value="">General Farmer Harvest (No specific farm)</option>
+                      {farmerFarms.map((farm) => (
+                        <option key={farm.id} value={farm.id}>
+                          {farm.farm_code} — {farm.farm_name} ({farm.village})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               {selectedFarmer && (
@@ -786,7 +870,7 @@ export function CounterView({
 
             <div className="text-xs text-[#5C7065] dark:text-[#8FA89A]">
               {capabilities.geminiConfigured
-                ? 'On-Device Browser Vision Ready'
+                ? 'Gemini AI Vision + Browser CV Fallback Ready'
                 : 'On-Device Browser Vision Ready'}
             </div>
           </div>

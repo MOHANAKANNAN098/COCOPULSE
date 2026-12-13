@@ -1,5 +1,13 @@
+import { useState } from 'react';
 import { Printer, Download, Share2, X } from 'lucide-react';
-import { downloadReceiptPDF, formatDate, formatINR, formatNumber } from '../lib/format.ts';
+import { apiRequest } from '../lib/api.ts';
+import {
+  downloadReceiptPDF,
+  formatDate,
+  formatINR,
+  formatNumber,
+  getReceiptPDFBase64,
+} from '../lib/format.ts';
 import type { HarvestingSession, User } from '../types/index.ts';
 import { CocoCountLogo } from './Logo.tsx';
 
@@ -11,12 +19,36 @@ interface ReceiptModalProps {
 }
 
 export function ReceiptModal({ session, broker, onClose, onToast }: ReceiptModalProps) {
+  const [syncedToStorage, setSyncedToStorage] = useState(false);
+
   const handlePrint = () => {
     window.print();
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     downloadReceiptPDF(session, broker);
+    if (!syncedToStorage) {
+      try {
+        const pdfDataUrl = getReceiptPDFBase64(session, broker);
+        await apiRequest('/api/media/upload', {
+          method: 'POST',
+          body: JSON.stringify({
+            file_name: `${session.receipt_number || session.session_code}.pdf`,
+            file_type: 'application/pdf',
+            category: 'receipt',
+            base64_data: pdfDataUrl,
+            farmer_id: session.farmer_id,
+            farm_id: session.farm_id || null,
+            session_id: session.id,
+          }),
+        });
+        setSyncedToStorage(true);
+        onToast('success', `Downloaded & archived ${session.receipt_number || session.session_code}.pdf to Storage.`);
+        return;
+      } catch {
+        // Download still succeeded locally
+      }
+    }
     onToast('success', `Downloaded ${session.receipt_number || session.session_code}.pdf`);
   };
 

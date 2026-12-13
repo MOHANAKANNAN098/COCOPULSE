@@ -80,7 +80,7 @@ export function SidebarLayout({
     { id: 'admin_settings', label: 'Admin Settings', icon: Settings },
   ];
 
-  const allNavItems = isSuperAdmin ? [...adminNavItems, ...brokerNavItems] : brokerNavItems;
+  const allNavItems = isSuperAdmin ? adminNavItems : brokerNavItems;
   const activeNav = allNavItems.find((n) => n.id === currentPage) || allNavItems[0];
 
   const handleNavClick = (page: NavPage) => {
@@ -89,7 +89,7 @@ export function SidebarLayout({
   };
 
   const mobileBottomItems = isSuperAdmin
-    ? [adminNavItems[0], adminNavItems[2], adminNavItems[4], adminNavItems[7], brokerNavItems[2]]
+    ? [adminNavItems[0], adminNavItems[2], adminNavItems[4], adminNavItems[6], adminNavItems[7]]
     : brokerNavItems.slice(0, 5);
   const initials = getInitials(user.name);
 
@@ -154,18 +154,16 @@ export function SidebarLayout({
           className="relative flex-1 px-3 py-4 space-y-1 overflow-y-auto"
           aria-label="Primary Navigation"
         >
-          {isSuperAdmin && (
+          {isSuperAdmin ? (
             <>
               <div className="px-3.5 pt-1 pb-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-[#BEF264]/80">
                 Super Admin Panel
               </div>
               {renderNavLinks(adminNavItems, true)}
-              <div className="px-3.5 pt-4 pb-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-[#8FAEA0]">
-                Broker Workspace
-              </div>
             </>
+          ) : (
+            renderNavLinks(brokerNavItems, false)
           )}
-          {renderNavLinks(brokerNavItems, isSuperAdmin)}
         </nav>
 
         <div className="relative p-4 border-t border-white/10 space-y-3 bg-[#05130D]/60">
@@ -212,18 +210,16 @@ export function SidebarLayout({
               </button>
             </div>
             <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-              {isSuperAdmin && (
+              {isSuperAdmin ? (
                 <>
                   <div className="px-3.5 pt-1 pb-1 text-[10px] font-mono font-bold uppercase tracking-widest text-[#BEF264]/80">
                     Super Admin Panel
                   </div>
                   {renderNavLinks(adminNavItems, true)}
-                  <div className="px-3.5 pt-3 pb-1 text-[10px] font-mono font-bold uppercase tracking-widest text-[#8FAEA0]">
-                    Broker Workspace
-                  </div>
                 </>
+              ) : (
+                renderNavLinks(brokerNavItems, true)
               )}
-              {renderNavLinks(brokerNavItems, true)}
             </nav>
             <div className="p-4 border-t border-white/10 bg-[#05130D]/60">
               <p className="text-sm font-semibold truncate text-white">{user.name}</p>
@@ -266,14 +262,21 @@ export function SidebarLayout({
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => onNavigate('counter')}
-              className="coco-btn-emerald inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-4 h-4 shrink-0 text-[#BEF264]" />
-              <span>{hasActiveSession ? 'Resume Harvest' : t(user.language, 'startCounting')}</span>
-            </button>
+            {isSuperAdmin ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#ECF7EE] dark:bg-[#152B1F] border border-[#C5E3CB] dark:border-[#245339] text-[#143D2B] dark:text-[#BEF264] text-xs font-semibold whitespace-nowrap">
+                <Shield className="w-3.5 h-3.5 shrink-0" />
+                Super Admin Console
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onNavigate('counter')}
+                className="coco-btn-emerald inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-4 h-4 shrink-0 text-[#BEF264]" />
+                <span>{hasActiveSession ? 'Resume Harvest' : t(user.language, 'startCounting')}</span>
+              </button>
+            )}
           </div>
         </header>
 

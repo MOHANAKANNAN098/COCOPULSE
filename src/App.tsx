@@ -74,7 +74,7 @@ export default function App() {
       })
       .catch(() => {
         setUser(null);
-        apiRequest<{ capabilities: Capabilities }>('/api/health')
+        return apiRequest<{ capabilities: Capabilities }>('/api/health')
           .then((h) => {
             if (h.capabilities) setCapabilities(h.capabilities);
           })
@@ -121,10 +121,14 @@ export default function App() {
   };
 
   const handleNavigate = (page: NavPage) => {
-    // Enforce client-side guard on admin routes (server enforces authoritative RBAC)
+    // Enforce strict separation: Super Admin accesses only Admin Panel; Brokers access only Broker Panel
     if (page.startsWith('admin_') && user?.role !== 'super_admin') {
       addToast('error', 'Super Admin authorization required.');
       setCurrentPage('dashboard');
+      return;
+    }
+    if (!page.startsWith('admin_') && user?.role === 'super_admin') {
+      setCurrentPage('admin_dashboard');
       return;
     }
     setCurrentPage(page);
@@ -209,8 +213,8 @@ export default function App() {
           <AdminOperationsView mode="settings" onToast={addToast} />
         )}
 
-        {/* EXISTING BROKER PANEL ROUTES (100% PRESERVED) */}
-        {currentPage === 'dashboard' && (
+        {/* EXISTING BROKER PANEL ROUTES (100% PRESERVED FOR BROKER ACCOUNTS) */}
+        {!isSuperAdmin && currentPage === 'dashboard' && (
           <DashboardView
             user={user}
             onNavigate={handleNavigate}
@@ -221,7 +225,7 @@ export default function App() {
           />
         )}
 
-        {currentPage === 'farmers' && (
+        {!isSuperAdmin && currentPage === 'farmers' && (
           <FarmersView
             user={user}
             openAddOnMount={openAddFarmerModal}
@@ -232,7 +236,7 @@ export default function App() {
           />
         )}
 
-        {currentPage === 'counter' && (
+        {!isSuperAdmin && currentPage === 'counter' && (
           <CounterView
             preselectedFarmerId={preselectedFarmerId}
             onClearPreselectedFarmer={() => setPreselectedFarmerId(null)}
@@ -245,21 +249,21 @@ export default function App() {
           />
         )}
 
-        {currentPage === 'sessions' && (
+        {!isSuperAdmin && currentPage === 'sessions' && (
           <SessionsHistoryView onOpenReceipt={setReceiptSession} onToast={addToast} />
         )}
 
-        {currentPage === 'payments' && (
+        {!isSuperAdmin && currentPage === 'payments' && (
           <PaymentsView onOpenReceipt={setReceiptSession} onToast={addToast} />
         )}
 
-        {currentPage === 'receipts' && (
+        {!isSuperAdmin && currentPage === 'receipts' && (
           <ReceiptsView user={user} onOpenReceipt={setReceiptSession} onToast={addToast} />
         )}
 
-        {currentPage === 'reports' && <ReportsView user={user} onToast={addToast} />}
+        {!isSuperAdmin && currentPage === 'reports' && <ReportsView user={user} onToast={addToast} />}
 
-        {currentPage === 'settings' && (
+        {!isSuperAdmin && currentPage === 'settings' && (
           <SettingsView user={user} onUserUpdated={setUser} onToast={addToast} />
         )}
       </SidebarLayout>

@@ -7,8 +7,8 @@ let adminClient: SupabaseClient | null = null;
 let adminCacheKey = '';
 
 export function getSupabaseAnonClient(): SupabaseClient | null {
-  const { supabaseUrl, supabasePublishableKey, supabaseConnected } = getServerConfig();
-  if (!supabaseConnected) return null;
+  const { supabaseUrl, supabasePublishableKey, supabaseAuthAvailable } = getServerConfig();
+  if (!supabaseAuthAvailable) return null;
   const cacheKey = `${supabaseUrl}|${supabasePublishableKey.slice(0, 16)}`;
   if (!anonClient || anonCacheKey !== cacheKey) {
     anonClient = createClient(supabaseUrl, supabasePublishableKey, {
@@ -20,6 +20,22 @@ export function getSupabaseAnonClient(): SupabaseClient | null {
     anonCacheKey = cacheKey;
   }
   return anonClient;
+}
+
+export function createSupabaseUserClient(accessToken: string): SupabaseClient | null {
+  const { supabaseUrl, supabasePublishableKey, supabaseAuthAvailable } = getServerConfig();
+  if (!supabaseAuthAvailable || !accessToken) return null;
+  return createClient(supabaseUrl, supabasePublishableKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  });
 }
 
 /**
@@ -97,7 +113,9 @@ export async function checkSupabaseHealth(): Promise<{
       url: cfg.supabaseUrl,
       schemaReady: true,
       bucketsReady: bucketErr ? [] : bucketNames,
-      message: 'Connected to Supabase PostgreSQL, Auth, and Storage.',
+      message: bucketErr
+        ? `Connected to Supabase, but privileged Storage access failed (${bucketErr.message}). Check SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY.`
+        : 'Connected to Supabase PostgreSQL, Auth, and Storage.',
     };
   } catch (err) {
     return {

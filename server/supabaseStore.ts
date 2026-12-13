@@ -20,7 +20,11 @@ import type {
 } from '../src/types/index.ts';
 import { bucketForCategory, getServerConfig } from './config.ts';
 import { StoreError } from './fallbackStore.ts';
-import { getSupabaseAdminClient, getSupabaseAnonClient } from './supabaseClient.ts';
+import {
+  createSupabaseUserClient,
+  getSupabaseAdminClient,
+  getSupabaseAnonClient,
+} from './supabaseClient.ts';
 
 function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -116,18 +120,64 @@ function computeDateRange(range: string, customFrom?: string, customTo?: string)
 export const supabaseStore = {
   async verifyTokenAndGetUser(accessToken: string): Promise<User | null> {
     const anon = requireAnonClient();
-    const admin = requireAdminClient();
     const { data, error } = await anon.auth.getUser(accessToken);
     if (error || !data?.user) return null;
-    const { data: profile, error: pErr } = await admin
-      .from('profiles')
-      .select('*')
-      .eq('id', data.user.id)
-      .single();
-    if (pErr || !profile) return null;
-    const user = mapProfileToUser(profile as Record<string, unknown>);
+    const admin = getSupabaseAdminClient();
+    let profile: Record<string, unknown> | null = null;
+    if (admin) {
+      const { data: p } = await admin.from('profiles').select('*').eq('id', data.user.id).single();
+      profile = (p as Record<string, unknown> | null) || null;
+    }
+    if (!profile) {
+      const userClient = createSupabaseUserClient(accessToken);
+      if (userClient) {
+        const { data: p } = await userClient
+          .from('profiles')
+          .select('*')
+          .eq('id', data.user.id)
+          .single();
+        profile = (p as Record<string, unknown> | null) || null;
+      }
+    }
+    if (!profile) return null;
+    const user = mapProfileToUser(profile);
     if (user.account_status !== 'active') return null;
     return user;
+  },
+
+  async verifySupabaseAuthUser(emailRaw: string, password: string): Promise<{ user: User; token: string }> {
+    const anon = requireAnonClient();
+    const email = emailRaw.trim().toLowerCase();
+    const { data, error } = await anon.auth.signInWithPassword({ email, password });
+    if (error || !data.session || !data.user) {
+      throw new StoreError('Invalid email or password.', 401);
+    }
+
+    const admin = getSupabaseAdminClient();
+    let profile: Record<string, unknown> | null = null;
+    if (admin) {
+      const { data: p } = await admin.from('profiles').select('*').eq('id', data.user.id).single();
+      profile = (p as Record<string, unknown> | null) || null;
+    }
+    if (!profile) {
+      const userClient = createSupabaseUserClient(data.session.access_token);
+      if (userClient) {
+        const { data: p } = await userClient
+          .from('profiles')
+          .select('*')
+          .eq('id', data.user.id)
+          .single();
+        profile = (p as Record<string, unknown> | null) || null;
+      }
+    }
+    if (!profile) {
+      throw new StoreError('User profile not found in Supabase database.', 404);
+    }
+    const user = mapProfileToUser(profile);
+    if (user.account_status !== 'active') {
+      throw new StoreError('Your account is suspended. Contact Super Admin.', 403);
+    }
+    return { user, token: data.session.access_token };
   },
 
   async registerUser(input: {
@@ -203,28 +253,52 @@ export const supabaseStore = {
   },
 
   async loginUser(emailRaw: string, password: string): Promise<{ user: User; token: string }> {
-    const anon = requireAnonClient();
+    const { user, token } = await this.verifySupabaseAuthUser(emailRaw, password);
+    if (getSupabaseAdminClient()) {
+      await writeAuditLog(user, user.id, 'login', 'user', user.id, `${user.name} signed in.`);
+    }
+    return { user, token };
+  },
+
+  async loginEnvSuperAdmin(emailRaw: string, password: string): Promise<{ user: User; token: string }> {
     const admin = requireAdminClient();
+    const anon = requireAnonClient();
     const email = emailRaw.trim().toLowerCase();
-    const { data, error } = await anon.auth.signInWithPassword({ email, password });
-    if (error || !data.session || !data.user) {
-      throw new StoreError('Invalid email or password.', 401);
+
+    const { data: listData } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+    let userId = listData?.users?.find((u) => (u.email || '').toLowerCase() === email)?.id;
+    if (!userId) {
+      const { data: created, error: createErr } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: 'COCOPULSE Super Admin', business_name: 'COCOPULSE HQ' },
+      });
+      if (createErr || !created.user) {
+        throw new StoreError(createErr?.message || 'Unable to initialize Super Admin account.', 500);
+      }
+      userId = created.user.id;
+    } else {
+      await admin.auth.admin.updateUserById(userId, { password, email_confirm: true });
     }
 
-    const { data: profile, error: pErr } = await admin
-      .from('profiles')
-      .select('*')
-      .eq('id', data.user.id)
-      .single();
-    if (pErr || !profile) {
-      throw new StoreError('User profile not found in Supabase database.', 404);
+    await admin.from('profiles').upsert({
+      id: userId,
+      full_name: 'COCOPULSE Super Admin',
+      email,
+      role: 'super_admin',
+      account_status: 'active',
+      business_name: 'COCOPULSE HQ',
+    });
+
+    const { data: signedIn, error: signErr } = await anon.auth.signInWithPassword({ email, password });
+    if (signErr || !signedIn.session) {
+      throw new StoreError(signErr?.message || 'Admin sign-in failed.', 401);
     }
-    const user = mapProfileToUser(profile as Record<string, unknown>);
-    if (user.account_status !== 'active') {
-      throw new StoreError('Your account is suspended. Contact Super Admin.', 403);
-    }
-    await writeAuditLog(user, user.id, 'login', 'user', user.id, `${user.name} signed in.`);
-    return { user, token: data.session.access_token };
+    const { data: profile } = await admin.from('profiles').select('*').eq('id', userId).single();
+    const user = mapProfileToUser((profile || { id: userId, email, role: 'super_admin', full_name: 'COCOPULSE Super Admin' }) as Record<string, unknown>);
+    await writeAuditLog(user, user.id, 'admin_login', 'user', user.id, `${user.name} signed in to Admin Panel.`);
+    return { user, token: signedIn.session.access_token };
   },
 
   async forgotPassword(emailRaw: string): Promise<{ message: string }> {

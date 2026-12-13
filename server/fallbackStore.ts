@@ -427,15 +427,8 @@ export const fallbackStore = {
       throw new StoreError('An account with this email already exists.', 409);
     }
 
-    const cfg = getServerConfig();
-    const hasAdmin = db.users.some((u) => u.role === 'super_admin');
-    // Strictly prevent arbitrary broker self-escalation:
-    // Only allow super_admin if NO super_admin exists yet AND (bootstrapAdmin requested OR email matches SUPER_ADMIN_EMAIL)
-    const isFirstSuperAdmin =
-      !hasAdmin &&
-      (Boolean(input.bootstrapAdmin) ||
-        (Boolean(cfg.superAdminEmail) && email === cfg.superAdminEmail));
-    const role: UserRole = isFirstSuperAdmin ? 'super_admin' : 'broker';
+    // Regular registration strictly creates a broker account; admin access is provisioned separately
+    const role: UserRole = 'broker';
 
     const id = crypto.randomUUID();
     const brokerCode = `BRK-${String(db.users.length + 1).padStart(4, '0')}`;
@@ -466,15 +459,98 @@ export const fallbackStore = {
       db,
       { id: newUser.id, role: newUser.role },
       newUser.id,
-      role === 'super_admin' ? 'super_admin_bootstrap' : 'broker_register',
+      'broker_register',
       'user',
       newUser.id,
-      `${role === 'super_admin' ? 'Super Admin' : 'Broker'} account created for ${newUser.name} (${newUser.email}).`,
+      `Broker account created for ${newUser.name} (${newUser.email}).`,
     );
     saveDb(db);
 
     const token = signSessionToken(newUser.id, newUser.role);
     return { user: sanitizeUser(newUser), token };
+  },
+
+  setupFirstAdmin(emailRaw: string, password: string): { user: User; token: string } {
+    const db = loadDb();
+    if (db.users.some((u) => u.role === 'super_admin')) {
+      throw new StoreError('Super Admin account is already configured. Please sign in.', 403);
+    }
+    const email = emailRaw.trim().toLowerCase();
+    const existing = db.users.find((u) => u.email === email);
+    if (existing) {
+      throw new StoreError('An account with this email already exists.', 409);
+    }
+    const id = crypto.randomUUID();
+    const adminUser: StoredUser = {
+      id,
+      broker_code: `ADM-${String(db.users.length + 1).padStart(4, '0')}`,
+      name: 'COCOPULSE Super Admin',
+      email,
+      role: 'super_admin',
+      account_status: 'active',
+      business_name: 'COCOPULSE HQ',
+      mobile: '',
+      address: '',
+      currency: db.platformSettings.currency || 'INR',
+      default_rate: db.platformSettings.default_coconut_rate || 15,
+      language: 'en',
+      theme: 'light',
+      device_api_key_prefix: null,
+      device_api_key_hash: null,
+      password_hash: hashPassword(password),
+      reset_code: null,
+      reset_code_expires: null,
+      created_at: nowIso(),
+    };
+    db.users.push(adminUser);
+    addAudit(
+      db,
+      { id: adminUser.id, role: 'super_admin' },
+      adminUser.id,
+      'super_admin_setup',
+      'user',
+      adminUser.id,
+      `Initialized Super Admin account (${adminUser.email}).`,
+    );
+    saveDb(db);
+    return { user: sanitizeUser(adminUser), token: signSessionToken(adminUser.id, 'super_admin') };
+  },
+
+  loginEnvSuperAdmin(emailRaw: string, password: string): { user: User; token: string } {
+    const db = loadDb();
+    const email = emailRaw.trim().toLowerCase();
+    let u = db.users.find((x) => x.email === email);
+    if (!u) {
+      u = {
+        id: crypto.randomUUID(),
+        broker_code: `ADM-${String(db.users.length + 1).padStart(4, '0')}`,
+        name: 'COCOPULSE Super Admin',
+        email,
+        role: 'super_admin',
+        account_status: 'active',
+        business_name: 'COCOPULSE HQ',
+        mobile: '',
+        address: '',
+        currency: db.platformSettings.currency || 'INR',
+        default_rate: db.platformSettings.default_coconut_rate || 15,
+        language: 'en',
+        theme: 'light',
+        device_api_key_prefix: null,
+        device_api_key_hash: null,
+        password_hash: hashPassword(password),
+        reset_code: null,
+        reset_code_expires: null,
+        created_at: nowIso(),
+      };
+      db.users.push(u);
+    } else {
+      u.role = 'super_admin';
+      u.account_status = 'active';
+      u.password_hash = hashPassword(password);
+    }
+    addAudit(db, { id: u.id, role: 'super_admin' }, u.id, 'admin_login', 'user', u.id, `${u.name} signed in to Admin Panel.`);
+    saveDb(db);
+    return { user: sanitizeUser(u), token: signSessionToken(u.id, 'super_admin') };
   },
 
   loginUser(emailRaw: string, password: string): { user: User; token: string } {

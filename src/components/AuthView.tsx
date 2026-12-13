@@ -11,7 +11,7 @@ interface AuthViewProps {
   onAuthenticated: (user: User, capabilities?: Capabilities) => void;
 }
 
-type AuthMode = 'login' | 'register' | 'forgot';
+type AuthMode = 'login' | 'register' | 'admin' | 'forgot';
 
 const HERO_GROVE_IMAGE = '/src/assets/images/login_coconut_grove_1796966211882.jpg';
 
@@ -24,7 +24,6 @@ export function AuthView({ capabilities, onAuthenticated }: AuthViewProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [bootstrapAdmin, setBootstrapAdmin] = useState(false);
 
   // Forgot / Reset password flow
   const [resetStage, setResetStage] = useState<'request' | 'verify'>('request');
@@ -74,6 +73,14 @@ export function AuthView({ capabilities, onAuthenticated }: AuthViewProps) {
         });
         setMemoryToken(res.token);
         onAuthenticated(res.user, res.capabilities);
+      } else if (mode === 'admin') {
+        const endpoint = capabilities?.needsAdminBootstrap ? '/api/auth/admin-setup' : '/api/auth/admin-login';
+        const res = await apiRequest<{ user: User; token: string; capabilities?: Capabilities }>(endpoint, {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        });
+        setMemoryToken(res.token);
+        onAuthenticated(res.user, res.capabilities);
       } else if (mode === 'register') {
         const res = await apiRequest<{ user: User; token: string; capabilities?: Capabilities }>('/api/auth/register', {
           method: 'POST',
@@ -83,7 +90,6 @@ export function AuthView({ capabilities, onAuthenticated }: AuthViewProps) {
             password,
             businessName: businessName || undefined,
             mobile: mobile || undefined,
-            bootstrapAdmin: Boolean(capabilities?.needsAdminBootstrap && bootstrapAdmin),
           }),
         });
         setMemoryToken(res.token);
@@ -212,6 +218,7 @@ export function AuthView({ capabilities, onAuthenticated }: AuthViewProps) {
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F1F17] dark:text-[#ECF2EE] tracking-tight">
               {mode === 'login' && 'Sign in to your broker account'}
               {mode === 'register' && 'Create your broker account'}
+              {mode === 'admin' && 'Super Admin Login'}
               {mode === 'forgot' && 'Reset account password'}
             </h2>
             <p className="text-sm text-[#5C7065] dark:text-[#9CB3A6] mt-1.5">
@@ -219,6 +226,10 @@ export function AuthView({ capabilities, onAuthenticated }: AuthViewProps) {
                 'Access your farmers, live coconut counting sessions, and payment ledgers.'}
               {mode === 'register' &&
                 'Each broker workspace keeps farmer records and payouts strictly isolated.'}
+              {mode === 'admin' &&
+                (capabilities?.needsAdminBootstrap
+                  ? 'First-run setup: enter your Super Admin email and password to initialize the Admin Panel.'
+                  : 'Enter the authorized Super Admin email and password to open the Admin Panel.')}
               {mode === 'forgot' &&
                 'Verify your registered email to receive a 6-digit recovery code.'}
             </p>
@@ -226,11 +237,11 @@ export function AuthView({ capabilities, onAuthenticated }: AuthViewProps) {
 
           {/* Mode Tabs */}
           {mode !== 'forgot' && (
-            <div className="grid grid-cols-2 gap-1 p-1 mb-6 rounded-xl bg-[#EAF2EC] dark:bg-[#172820]">
+            <div className="grid grid-cols-3 gap-1 p-1 mb-6 rounded-xl bg-[#EAF2EC] dark:bg-[#172820]">
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className={`py-2.5 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                className={`py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                   mode === 'login'
                     ? 'bg-[#143D2B] dark:bg-[#84CC16] text-white dark:text-[#071A12] shadow-xs'
                     : 'text-[#52695D] dark:text-[#9CB3A6] hover:text-[#0F1F17] dark:hover:text-white'
@@ -241,13 +252,25 @@ export function AuthView({ capabilities, onAuthenticated }: AuthViewProps) {
               <button
                 type="button"
                 onClick={() => switchMode('register')}
-                className={`py-2.5 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                className={`py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                   mode === 'register'
                     ? 'bg-[#143D2B] dark:bg-[#84CC16] text-white dark:text-[#071A12] shadow-xs'
                     : 'text-[#52695D] dark:text-[#9CB3A6] hover:text-[#0F1F17] dark:hover:text-white'
                 }`}
               >
-                Register Broker
+                Register
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('admin')}
+                className={`py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1 cursor-pointer ${
+                  mode === 'admin'
+                    ? 'bg-[#143D2B] dark:bg-[#84CC16] text-white dark:text-[#071A12] shadow-xs'
+                    : 'text-[#52695D] dark:text-[#9CB3A6] hover:text-[#0F1F17] dark:hover:text-white'
+                }`}
+              >
+                <Shield className="w-3.5 h-3.5 shrink-0" />
+                Admin
               </button>
             </div>
           )}
@@ -402,23 +425,15 @@ export function AuthView({ capabilities, onAuthenticated }: AuthViewProps) {
               </div>
             )}
 
-            {mode === 'register' && capabilities?.needsAdminBootstrap && (
-              <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#ECF7EE] dark:bg-[#152B1F] border border-[#C5E3CB] dark:border-[#254A35] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={bootstrapAdmin}
-                  onChange={(e) => setBootstrapAdmin(e.target.checked)}
-                  className="mt-0.5 rounded border-[#2E7D32]"
-                />
-                <span className="text-xs text-[#143D2B] dark:text-[#CBE6D6] leading-relaxed">
-                  <strong className="inline-flex items-center gap-1 font-semibold">
-                    <Shield className="w-3.5 h-3.5 text-[#2E7D32] dark:text-[#84CC16]" />
-                    Initialize as Platform Super Admin (One-Time Setup)
-                  </strong>
-                  <br />
-                  No Super Admin exists yet. Check this to claim centralized admin access; subsequent signups are always Brokers.
-                </span>
-              </label>
+            {mode === 'admin' && (
+              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#ECF7EE] dark:bg-[#152B1F] border border-[#C5E3CB] dark:border-[#254A35]">
+                <Shield className="w-4 h-4 text-[#2E7D32] dark:text-[#84CC16] shrink-0 mt-0.5" />
+                <p className="text-xs text-[#143D2B] dark:text-[#CBE6D6] leading-relaxed">
+                  {capabilities?.needsAdminBootstrap
+                    ? 'One-time setup: enter your chosen Super Admin email and password (8+ characters). Once saved, only these credentials can open the Admin Panel.'
+                    : 'Restricted portal: only the authorized Super Admin email and password can unlock the Admin Panel.'}
+                </p>
+              </div>
             )}
 
             {mode === 'forgot' && resetStage === 'verify' && (
@@ -464,6 +479,11 @@ export function AuthView({ capabilities, onAuthenticated }: AuthViewProps) {
                 <>
                   Sign In to COCOPULSE
                   <ArrowRight className="w-4 h-4 text-[#BEF264]" />
+                </>
+              ) : mode === 'admin' ? (
+                <>
+                  <Shield className="w-4 h-4 text-[#BEF264]" />
+                  {capabilities?.needsAdminBootstrap ? 'Save & Open Admin Panel' : 'Open Admin Panel'}
                 </>
               ) : mode === 'register' ? (
                 <>

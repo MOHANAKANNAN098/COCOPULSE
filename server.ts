@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
@@ -24,15 +25,26 @@ declare global {
 
 const useSupabase = () => getServerConfig().supabaseConnected;
 
+function timingSafeSecretMatch(provided: string, expected: string): boolean {
+  const hashA = crypto.createHash('sha256').update(provided).digest();
+  const hashB = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
 function buildCapabilities(): Capabilities {
   const cfg = getServerConfig();
+  const hasEnvAdminCreds = Boolean(cfg.superAdminEmail && cfg.superAdminPassword);
   return {
     geminiConfigured: cfg.geminiConfigured,
     customYoloConfigured: cfg.customYoloConfigured,
     supabaseConnected: cfg.supabaseConnected,
     supabaseUrl: cfg.supabaseUrl,
     storageMode: cfg.supabaseConnected ? 'supabase' : 'local_server_fallback',
-    needsAdminBootstrap: cfg.supabaseConnected ? false : fallbackStore.needsAdminBootstrap(),
+    needsAdminBootstrap:
+      !cfg.supabaseConnected &&
+      !cfg.supabaseAuthAvailable &&
+      !hasEnvAdminCreds &&
+      fallbackStore.needsAdminBootstrap(),
   };
 }
 
@@ -250,11 +262,153 @@ export function createApp() {
     '/api/auth/login',
     asyncHandler(async (req, res) => {
       const parsed = loginSchema.parse(req.body);
-      const result = useSupabase()
-        ? await supabaseStore.loginUser(parsed.email, parsed.password)
-        : fallbackStore.loginUser(parsed.email, parsed.password);
+      const cfg = getServerConfig();
+      const emailLower = parsed.email.trim().toLowerCase();
+      const matchesEnvAdmin =
+        Boolean(cfg.superAdminEmail && cfg.superAdminPassword) &&
+        emailLower === cfg.superAdminEmail &&
+        timingSafeSecretMatch(parsed.password, cfg.superAdminPassword);
+
+      let result: { user: User; token: string };
+      if (matchesEnvAdmin) {
+        result = useSupabase()
+          ? await supabaseStore.loginEnvSuperAdmin(emailLower, parsed.password)
+          : fallbackStore.loginEnvSuperAdmin(emailLower, parsed.password);
+      } else if (useSupabase()) {
+        result = await supabaseStore.loginUser(parsed.email, parsed.password);
+      } else {
+        try {
+          result = fallbackStore.loginUser(parsed.email, parsed.password);
+        } catch (localErr) {
+          if (cfg.supabaseAuthAvailable) {
+            const verified = await supabaseStore.verifySupabaseAuthUser(
+              parsed.email,
+              parsed.password,
+            );
+            if (verified.user.role === 'super_admin') {
+              result = fallbackStore.loginEnvSuperAdmin(verified.user.email, parsed.password);
+            } else {
+              throw localErr;
+            }
+          } else {
+            throw localErr;
+          }
+        }
+      }
       setSessionCookie(res, result.token);
       res.json({ user: result.user, token: result.token, capabilities: buildCapabilities() });
+    }),
+  );
+
+  app.post(
+    '/api/auth/admin-login',
+    asyncHandler(async (req, res) => {
+      const parsed = loginSchema.parse(req.body);
+      const cfg = getServerConfig();
+      const emailLower = parsed.email.trim().toLowerCase();
+      const matchesEnvAdmin =
+        Boolean(cfg.superAdminEmail && cfg.superAdminPassword) &&
+        emailLower === cfg.superAdminEmail &&
+        timingSafeSecretMatch(parsed.password, cfg.superAdminPassword);
+
+      let result: { user: User; token: string };
+      if (matchesEnvAdmin) {
+        result = useSupabase()
+          ? await supabaseStore.loginEnvSuperAdmin(emailLower, parsed.password)
+          : fallbackStore.loginEnvSuperAdmin(emailLower, parsed.password);
+      } else if (useSupabase()) {
+        try {
+          result = await supabaseStore.loginUser(parsed.email, parsed.password);
+        } catch {
+          res.status(401).json({
+            error: 'Invalid admin email or password. Access to the Admin Panel is restricted.',
+          });
+          return;
+        }
+        if (result.user.role !== 'super_admin') {
+          res.status(403).json({
+            error: 'Access denied. Only the authorized Super Admin account can open the Admin Panel.',
+          });
+          return;
+        }
+      } else if (cfg.supabaseAuthAvailable) {
+        let verified: { user: User; token: string } | null = null;
+        try {
+          verified = await supabaseStore.verifySupabaseAuthUser(parsed.email, parsed.password);
+        } catch {
+          verified = null;
+        }
+        if (verified) {
+          if (verified.user.role !== 'super_admin') {
+            res.status(403).json({
+              error: 'Access denied. Only the authorized Super Admin account can open the Admin Panel.',
+            });
+            return;
+          }
+          result = fallbackStore.loginEnvSuperAdmin(verified.user.email, parsed.password);
+        } else {
+          try {
+            result = fallbackStore.loginUser(parsed.email, parsed.password);
+          } catch {
+            res.status(401).json({
+              error: 'Invalid admin email or password. Access to the Admin Panel is restricted.',
+            });
+            return;
+          }
+          if (result.user.role !== 'super_admin') {
+            res.status(403).json({
+              error: 'Access denied. Only the authorized Super Admin account can open the Admin Panel.',
+            });
+            return;
+          }
+        }
+      } else {
+        try {
+          result = fallbackStore.loginUser(parsed.email, parsed.password);
+        } catch {
+          res.status(401).json({
+            error: 'Invalid admin email or password. Access to the Admin Panel is restricted.',
+          });
+          return;
+        }
+        if (result.user.role !== 'super_admin') {
+          res.status(403).json({
+            error: 'Access denied. Only the authorized Super Admin account can open the Admin Panel.',
+          });
+          return;
+        }
+      }
+
+      setSessionCookie(res, result.token);
+      res.json({ user: result.user, token: result.token, capabilities: buildCapabilities() });
+    }),
+  );
+
+  app.post(
+    '/api/auth/admin-setup',
+    asyncHandler(async (req, res) => {
+      const cfg = getServerConfig();
+      const hasEnvAdminCreds = Boolean(cfg.superAdminEmail && cfg.superAdminPassword);
+      if (
+        useSupabase() ||
+        cfg.supabaseAuthAvailable ||
+        hasEnvAdminCreds ||
+        !fallbackStore.needsAdminBootstrap()
+      ) {
+        res.status(403).json({
+          error: 'Super Admin account is already configured. Please use Admin Login.',
+        });
+        return;
+      }
+      const parsed = z
+        .object({
+          email: z.string().trim().email('Enter a valid admin email address'),
+          password: z.string().min(8, 'Admin password must be at least 8 characters'),
+        })
+        .parse(req.body);
+      const result = fallbackStore.setupFirstAdmin(parsed.email, parsed.password);
+      setSessionCookie(res, result.token);
+      res.status(201).json({ user: result.user, token: result.token, capabilities: buildCapabilities() });
     }),
   );
 
